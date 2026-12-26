@@ -9,6 +9,11 @@ import com.joseantony.seastone.ui.TimesForm
 import com.joseantony.seastone.ui.NightActions
 import com.joseantony.seastone.ui.NightSealScreen
 import com.joseantony.seastone.ui.NightState
+import com.joseantony.seastone.ui.TimeActions
+import com.joseantony.seastone.ui.TimeScreen
+import com.joseantony.seastone.ui.TimeState
+import com.joseantony.seastone.ui.Today
+import com.joseantony.seastone.ui.UsedApp
 import com.joseantony.seastone.ui.Permission
 import com.joseantony.seastone.ui.SettingsActions
 import com.joseantony.seastone.ui.SettingsState
@@ -125,6 +130,24 @@ class ScreenshotTest {
         NightSealScreen(NightState(true, "Starts tonight at 10 PM", 22 * 60, 10 * 60, false), NightActions())
     }
 
+    @Test fun guessFirst() = shoot("19-guess-first") { TimeScreen(TimeState.Guess(60), TimeActions()) }
+
+    @Test fun yourTime() = shoot("20-your-time") {
+        TimeScreen(
+            TimeState.Shown(
+                Today(
+                    listOf(
+                        UsedApp("a", "Instagram", 45, 12, 55), UsedApp("b", "YouTube", 35, 3, 26),
+                        UsedApp("c", "Reddit", 20, 6, 21)
+                    ),
+                    listOf(UsedApp("d", "WhatsApp", 52), UsedApp("e", "Chrome", 31))
+                ),
+                60, 100
+            ),
+            TimeActions()
+        )
+    }
+
     @Test fun emergencyApps() = shoot("10-emergency-apps") {
         EmergencyAppsScreen(
             listOf(
@@ -145,7 +168,7 @@ class ScreenshotTest {
                     AppStone("a", "Instagram", "8 min", 0.75f), AppStone("b", "YouTube", "35 min", 0.3f),
                     AppStone("c", "Reddit", "Sealed", 1f, true), AppStone("d", "Games", "20 min"),
                     AppStone("e", "News", "10 min", 0.66f)
-                ), "10 PM to 10 AM", null, false
+                ), "10 PM to 10 AM", null, true, today = "1 h 40 min"
             ), HomeActions()
         )
     }

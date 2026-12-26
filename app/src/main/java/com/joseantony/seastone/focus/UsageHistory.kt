@@ -7,8 +7,8 @@ import com.joseantony.seastone.AppMonitorService
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.TextStyle
-import java.util.Locale
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 
 /**
  * Android's own usage records, used only when the user granted Usage access.
@@ -16,6 +16,7 @@ import java.util.Locale
  */
 object UsageHistory {
     private const val DAY = 24 * 60 * 60_000L
+    private const val DAYS_BEFORE = 7L
 
     /** Average minutes a day over the last 7 days for every app, or null when unknown. */
     fun averages(context: Context): Map<String, Long>? {
@@ -29,32 +30,96 @@ object UsageHistory {
     fun averageMinutes(context: Context, packageName: String): Long? =
         averages(context)?.let { it[packageName] ?: 0L }
 
-    /** One day of "Your week". [minutes] is null when the phone kept no record. */
+    /** One day of the last 7 days. [minutes] is null when the phone kept no record. */
     data class Day(val name: String, val minutes: Long?)
 
+    /** How long one app was in front on a day, and how often it was opened. */
+    data class AppUse(val millis: Long = 0, val opens: Int = 0) {
+        val minutes: Long get() = millis / 60_000
+    }
+
+    /** What the records say about one day. */
+    data class DayUse(
+        val date: LocalDate,
+        /** The phone's records reach into this day. */
+        val known: Boolean,
+        /** And cover all of it, so it can count towards what is usual. */
+        val full: Boolean,
+        val apps: Map<String, AppUse>
+    ) {
+        fun minutes(of: Set<String>): Long = of.sumOf { apps[it]?.minutes ?: 0L }
+    }
+
+    /** Reading usage records can be slow, so it is done here. Replaceable in tests. */
+    var background: Executor = Executors.newSingleThreadExecutor()
+
     /**
-     * Minutes on [apps] for each of the last 7 days, today last, or null when
-     * the phone has no records at all. Android keeps them for a few days only.
+     * Today and the 7 days before it, oldest first, or null without Usage access.
+     * Android keeps these records for a few days only. Not for the main thread.
      */
-    fun week(context: Context, apps: Set<String>): List<Day>? {
+    fun history(context: Context): List<DayUse>? {
+        if (!AppMonitorService.hasUsageAccess(context)) return null
         val zone = ZoneId.systemDefault()
         val now = System.currentTimeMillis()
         val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        val from = today.minusDays(DAYS_BEFORE).atStartOfDay(zone).toInstant().toEpochMilli()
+        return days(events(context, from, now), today, now, zone)
+    }
+
+    fun days(
+        events: List<Triple<String, Int, Long>>,
+        today: LocalDate,
+        now: Long,
+        zone: ZoneId
+    ): List<DayUse> {
         fun startOf(date: LocalDate) = date.atStartOfDay(zone).toInstant().toEpochMilli()
-        val events = events(context, startOf(today.minusDays(6)), now)
-        val first = events.firstOrNull()?.third ?: return null
-        return (6L downTo 0L).map { ago ->
+        val first = events.firstOrNull()?.third
+        val names = events.mapTo(HashSet()) { it.first }
+        val openings = openings(events)
+        return (DAYS_BEFORE downTo 0L).map { ago ->
             val date = today.minusDays(ago)
             val from = startOf(date)
             val to = minOf(startOf(date.plusDays(1)), now)
-            val name = date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
-            if (to <= first) {
-                Day(name, null)
-            } else {
-                val ofDay = events.filter { it.third >= from && it.third < to }
-                Day(name, foregroundTime(ofDay, apps, from, to).values.sum() / 60_000)
+            val ofDay = events.filter { it.third >= from && it.third < to }
+            val time = foregroundTime(ofDay, names, from, to)
+            val opens = openings.filter { it.second >= from && it.second < to }.groupingBy { it.first }.eachCount()
+            DayUse(
+                date,
+                known = first != null && to > first,
+                full = first != null && from >= first && ago > 0 && ofDay.isNotEmpty(),
+                apps = (time.keys + opens.keys).associateWith { AppUse(time[it] ?: 0L, opens[it] ?: 0) }
+            )
+        }
+    }
+
+    /** Each time an app was opened: coming back within 30 seconds is the same opening. */
+    fun openings(events: List<Triple<String, Int, Long>>): List<Pair<String, Long>> {
+        val front = HashSet<String>()
+        val left = HashMap<String, Long>()
+        val opened = mutableListOf<Pair<String, Long>>()
+        for ((name, type, time) in events) {
+            when (type) {
+                UsageEvents.Event.SCREEN_NON_INTERACTIVE -> {
+                    front.forEach { left[it] = time }
+                    front.clear()
+                }
+                UsageEvents.Event.ACTIVITY_RESUMED -> if (front.add(name)) {
+                    val since = left[name]
+                    if (since == null || time - since > Limits.RETURN_MILLIS) opened.add(name to time)
+                }
+                UsageEvents.Event.ACTIVITY_PAUSED -> {
+                    front.remove(name)
+                    left[name] = time
+                }
             }
         }
+        return opened
+    }
+
+    /** Minutes a day of one app on the earlier full days, or null when there are none. */
+    fun usual(days: List<DayUse>, packageName: String): Long? {
+        val full = days.filter { it.full }
+        return if (full.isEmpty()) null else full.sumOf { it.apps[packageName]?.minutes ?: 0L } / full.size
     }
 
     private fun events(context: Context, from: Long, to: Long): List<Triple<String, Int, Long>> {

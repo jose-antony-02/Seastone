@@ -91,7 +91,10 @@ sealed interface Home {
         /** Something is left for Seal all to seal. */
         val canSealAll: Boolean = true,
         /** Seconds for which the last Seal all can be undone. */
-        val undoSeconds: Int = 0
+        val undoSeconds: Int = 0,
+        /** Today's time on the user's apps; null without Usage access. */
+        val today: String? = null,
+        val usageAccess: Boolean = true
     ) : Home
 }
 
@@ -103,7 +106,7 @@ class HomeActions(
     val timer: () -> Unit = {},
     val undo: () -> Unit = {},
     val night: () -> Unit = {},
-    val week: () -> Unit = {},
+    val time: () -> Unit = {},
     val settings: () -> Unit = {},
     val emergency: () -> Unit = {},
     val doStep: (Int) -> Unit = {},
@@ -189,11 +192,17 @@ private fun Wall(content: @Composable (Dp) -> Unit) {
 @Composable
 private fun StonesScreen(home: Home.Stones, actions: HomeActions) = Screen {
     Brand {
-        Link("Week", actions.week, Modifier.testTag("linkWeek"))
         Link("Settings", actions.settings, Modifier.testTag("linkSettings"))
     }
     val sealed = home.apps.count { it.sealed }
-    Headline("${home.apps.size - sealed} awake\n$sealed sealed", 64, modifier = Modifier.padding(top = 12.dp))
+    Headline(
+        home.today?.let { "$it\ntoday" } ?: "${home.apps.size - sealed} awake\n$sealed sealed",
+        64, modifier = Modifier.padding(top = 12.dp)
+    )
+    Link(
+        if (home.usageAccess) "See your time for each app" else "See how long you use each app",
+        actions.time, Modifier.testTag("linkTime")
+    )
     home.notice?.let { Label(it, body(17, weight = FontWeight.Bold), Modifier.padding(top = 8.dp)) }
     Spacer(Modifier.height(24.dp))
     if (largeText()) AppList(home, actions) else AppWall(home, actions)
@@ -372,6 +381,7 @@ private fun AllSealedScreen(home: Home.AllSealed, actions: HomeActions) = Screen
     )
     Spacer(Modifier.weight(1f))
     Spacer(Modifier.height(24.dp))
+    Link("See your time for each app", actions.time, Modifier.testTag("linkTime"), Sea.Stone)
     if (home.timer) {
         BigButton("Change the timer", Sea.Lime, Sea.Dark, actions.timer, Modifier.testTag("linkTimer"))
         Spacer(Modifier.height(12.dp))

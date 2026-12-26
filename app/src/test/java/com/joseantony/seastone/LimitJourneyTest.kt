@@ -375,6 +375,11 @@ class LimitJourneyTest {
         database.addBlockedApp("com.bad")
         sealAll()
         assertTrue(state.startOverride())
+        // Without Usage access the headline counts the stones.
+        shadowOf(app.getSystemService(android.app.AppOpsManager::class.java)).setMode(
+            android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(),
+            app.packageName, android.app.AppOpsManager.MODE_IGNORED
+        )
         Robolectric.buildActivity(MainActivity::class.java).setup()
         stoneSays("com.maps", "Open now")
         stoneSays("com.video", "Sealed")

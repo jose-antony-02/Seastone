@@ -38,7 +38,9 @@ import com.joseantony.seastone.ui.NightSealActivity
 import com.joseantony.seastone.ui.Permissions
 import com.joseantony.seastone.ui.SessionActivity
 import com.joseantony.seastone.ui.SettingsActivity
-import com.joseantony.seastone.ui.StatsActivity
+import com.joseantony.seastone.ui.TimeActivity
+import com.joseantony.seastone.ui.TimeReport
+import com.joseantony.seastone.focus.UsageHistory
 import com.joseantony.seastone.ui.Times
 
 class MainActivity : AppCompatActivity() {
@@ -51,6 +53,8 @@ class MainActivity : AppCompatActivity() {
     private val lockSetup = LockSetup(this)
 
     private var home by mutableStateOf<Home?>(null)
+    /** Today's time on the user's apps, once it has been read. */
+    private var today: String? = null
 
     companion object {
         const val PREFS_NAME = "SeastonePrefs"
@@ -81,7 +85,7 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Hold the green stone to seal every app", Toast.LENGTH_SHORT).show()
             },
             timer = { open(SessionActivity::class.java) },
-            week = { open(StatsActivity::class.java) },
+            time = { open(TimeActivity::class.java) },
             settings = { open(SettingsActivity::class.java) },
             night = { open(NightSealActivity::class.java) },
             emergency = { open(EmergencyOverrideActivity::class.java) },
@@ -151,7 +155,9 @@ class MainActivity : AppCompatActivity() {
                 override?.let { "Emergency apps are open until ${Times.clock(this, it)}" },
                 emergency,
                 canSealAll = Blocker.leftToSeal(this).isNotEmpty(),
-                undoSeconds = undo
+                undoSeconds = undo,
+                today = today,
+                usageAccess = AppMonitorService.hasUsageAccess(this)
             )
         }
 
@@ -164,6 +170,23 @@ class MainActivity : AppCompatActivity() {
             else -> null
         }
         listOfNotNull(change, tick).minOrNull()?.let { uiHandler.postDelayed({ refreshAll() }, it) }
+    }
+
+    private fun readToday() {
+        UsageHistory.background.execute {
+            val read = try {
+                UsageHistory.history(this)?.let { TimeReport.used(it.last().minutes(Blocker.yourApps(this))) }
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Could not read the usage records", e)
+                null
+            }
+            runOnUiThread {
+                if (read != today && !isDestroyed) {
+                    today = read
+                    updateUI()
+                }
+            }
+        }
     }
 
     private fun stone(
@@ -267,6 +290,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshAll()
+        readToday()
         sealAllIfAsked()
     }
 

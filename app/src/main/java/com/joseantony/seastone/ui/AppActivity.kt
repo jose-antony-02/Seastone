@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
@@ -41,6 +42,8 @@ import com.joseantony.seastone.focus.Limit
 import com.joseantony.seastone.focus.Limits
 import com.joseantony.seastone.focus.Seals
 import com.joseantony.seastone.focus.Shut
+import com.joseantony.seastone.focus.UsageHistory
+import com.joseantony.seastone.focus.counted
 import com.joseantony.seastone.service.SeastoneAccessibilityService
 import com.joseantony.seastone.ui.theme.BackLink
 import com.joseantony.seastone.ui.theme.BigButton
@@ -90,6 +93,7 @@ class AppActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var target: String
     private var page by mutableStateOf<AppPage?>(null)
+    private var use: Pair<String, String?>? = null
 
     /** The apps still to be set up, when several were just picked. */
     private val queue: List<String>? get() = intent.getStringArrayListExtra(EXTRA_QUEUE)
@@ -123,6 +127,27 @@ class AppActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         render()
+        readUse()
+    }
+
+    /** "45 min today, opened 12 times." once the records have been read. */
+    private fun readUse() {
+        UsageHistory.background.execute {
+            val read = try {
+                UsageHistory.history(this)?.let { days ->
+                    val use = days.last().apps[target] ?: UsageHistory.AppUse()
+                    "${TimeReport.used(use.minutes)} today, opened ${counted(use.opens, "time")}." to
+                        UsageHistory.usual(days, target)?.let { "Usually ${TimeReport.used(it)} a day." }
+                }
+            } catch (e: RuntimeException) {
+                Log.w("AppActivity", "Could not read the usage records", e)
+                null
+            }
+            runOnUiThread {
+                use = read
+                if (!isDestroyed) render()
+            }
+        }
     }
 
     override fun onPause() {
@@ -174,6 +199,8 @@ class AppActivity : AppCompatActivity() {
         val shut = seals.shut(target)
         page = AppPage(
             name = label(),
+            today = use?.first,
+            usual = use?.second,
             choice = choice,
             change = when (choice) {
                 Choice.LIMIT -> "Change the limit: ${short(limit!!)}"

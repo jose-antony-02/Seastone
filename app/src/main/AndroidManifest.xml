@@ -104,9 +104,14 @@
             android:parentActivityName=".ui.SettingsActivity" />
 
         <activity
-            android:name=".ui.StatsActivity"
-            android:label="Your week"
+            android:name=".ui.TimeActivity"
+            android:label="Your time"
             android:parentActivityName=".MainActivity" />
+
+        <activity
+            android:name=".ui.StatsActivity"
+            android:label="Last 7 days"
+            android:parentActivityName=".ui.TimeActivity" />
 
         <activity
             android:name=".ui.SessionActivity"
