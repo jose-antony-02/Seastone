@@ -1,5 +1,11 @@
 package com.joseantony.seastone
 
+import com.joseantony.seastone.focus.Choice
+import com.joseantony.seastone.ui.AppActions
+import com.joseantony.seastone.ui.AppPage
+import com.joseantony.seastone.ui.AppScreen
+import com.joseantony.seastone.ui.SetTimesScreen
+import com.joseantony.seastone.ui.TimesForm
 import com.joseantony.seastone.ui.Permission
 import com.joseantony.seastone.ui.SettingsActions
 import com.joseantony.seastone.ui.SettingsState
@@ -79,6 +85,37 @@ class ScreenshotTest {
             "You use it about 52 minutes a day now. A limit well below that works best.",
             null, null, {}, {}, {}, {}
         )
+    }
+
+    private fun appPage(page: AppPage) = @Composable { AppScreen(page, AppActions()) }
+
+    @Test fun appChoices() = shoot(
+        "14-app-choices",
+        appPage(
+            AppPage(
+                "Instagram", "45 min today, opened 12 times.", "Usually 55 min a day.",
+                Choice.LIMIT, "Change the limit: 30 min"
+            )
+        )
+    )
+
+    @Test fun justSealed() = shoot(
+        "15-just-sealed",
+        appPage(
+            AppPage(
+                "Instagram", "45 min today, opened 12 times.", "Usually 55 min a day.",
+                Choice.SEALED, undoSeconds = 52
+            )
+        )
+    )
+
+    @Test fun unsealAsked() = shoot(
+        "16-unseal-asked",
+        appPage(AppPage("Instagram", waiting = "After midnight, your 30 minute limit is back."))
+    )
+
+    @Test fun setTimes() = shoot("17-set-times") {
+        SetTimesScreen("Instagram", TimesForm(), {}, {}, {}, {}, {})
     }
 
     @Test fun emergencyApps() = shoot("10-emergency-apps") {

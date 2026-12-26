@@ -1,7 +1,5 @@
 package com.joseantony.seastone.ui
 
-import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Toast
@@ -40,7 +38,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.joseantony.seastone.focus.Blocker
-import com.joseantony.seastone.focus.FocusState
+import com.joseantony.seastone.focus.FocusController
+import com.joseantony.seastone.focus.Seals
 import com.joseantony.seastone.focus.Limit
 import com.joseantony.seastone.focus.Limits
 import com.joseantony.seastone.focus.UsageHistory
@@ -94,7 +93,7 @@ class LimitActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val name = intent.getStringExtra(EXTRA_PACKAGE)
+        val name = intent.getStringExtra(AppActivity.EXTRA_PACKAGE)
         if (name == null || !Blocker.canLimit(this, name)) {
             Toast.makeText(this, "This app is always open", Toast.LENGTH_LONG).show()
             finish()
@@ -102,7 +101,7 @@ class LimitActivity : AppCompatActivity() {
         }
         target = name
 
-        val current = limits.pendingFor(target)?.limit ?: limits.limitFor(target)
+        val current = Seals.get(this).futureLimit(target)
         // A new limit starts from a sensible number.
         form = current?.let { LimitForm.of(it) } ?: LimitForm(minutes = "30")
         render()
@@ -132,9 +131,7 @@ class LimitActivity : AppCompatActivity() {
     private fun save() {
         val wanted = form.toLimit()
         lockSetup.beforeLock {
-            // Note how the clock stands before there is anything to win by moving it.
-            FocusState.get(this).noteClock()
-            limits.setLimit(target, wanted)
+            FocusController.change(this) { it.setLimit(target, wanted) }
             val message = when {
                 !SeastoneAccessibilityService.isEnabled(this) ->
                     "Saved. Switch on Seastone in Accessibility so limits work."
@@ -142,8 +139,7 @@ class LimitActivity : AppCompatActivity() {
                 else -> "Saved"
             }
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-            render()
-            intent.getStringArrayListExtra(EXTRA_QUEUE)?.let { next(this, it); finish() }
+            finish()
         }
     }
 
@@ -157,26 +153,6 @@ class LimitActivity : AppCompatActivity() {
         packageManager.getApplicationLabel(packageManager.getApplicationInfo(target, 0)).toString()
     } catch (e: PackageManager.NameNotFoundException) {
         target
-    }
-
-    companion object {
-        const val EXTRA_PACKAGE = "limit_package"
-        /** The apps still waiting for a limit, when several were just picked. */
-        const val EXTRA_QUEUE = "limit_queue"
-
-        /** Asks for the next limit; after the last one, first setup chooses Emergency apps. */
-        fun next(context: Context, queue: List<String>) {
-            val first = queue.firstOrNull()
-            if (first != null) {
-                context.startActivity(
-                    Intent(context, LimitActivity::class.java)
-                        .putExtra(EXTRA_PACKAGE, first)
-                        .putStringArrayListExtra(EXTRA_QUEUE, ArrayList(queue.drop(1)))
-                )
-            } else if (!Limits.get(context).setupFinished) {
-                context.startActivity(Intent(context, EmergencyAppsActivity::class.java))
-            }
-        }
     }
 }
 

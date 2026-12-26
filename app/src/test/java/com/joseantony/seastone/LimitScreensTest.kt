@@ -42,11 +42,17 @@ class LimitScreensTest {
         FocusState.get(app).setProtection(false)
     }
 
+    private var open: org.robolectric.android.controller.ActivityController<LimitActivity>? = null
+
+    private fun closeLimitScreen() {
+        open?.pause()?.stop()?.destroy()
+    }
+
     private fun limitScreen(name: String) = Robolectric.buildActivity(
         LimitActivity::class.java,
         Intent().setComponent(ComponentName(app, LimitActivity::class.java))
-            .putExtra(LimitActivity.EXTRA_PACKAGE, name)
-    ).setup().get()
+            .putExtra(com.joseantony.seastone.ui.AppActivity.EXTRA_PACKAGE, name)
+    ).also { open = it }.setup().get()
 
     private fun save(minutes: String) {
         compose.onNodeWithTag("etLimitMinutes").performTextReplacement(minutes)
@@ -57,7 +63,11 @@ class LimitScreensTest {
         limitScreen("com.video")
         save("30")
         assertEquals(Limit(minutes = 30), limits.limitFor("com.video"))
+        closeLimitScreen() // Save goes back to the app's page.
+        limitScreen("com.video")
         save("90")
+        closeLimitScreen()
+        limitScreen("com.video")
         compose.onNodeWithTag("tvLimitPending").assertTextEquals("Starts tomorrow: 90 minutes a day")
         compose.tap("btnLimitCancel")
         compose.onNodeWithTag("tvLimitPending").assertDoesNotExist()

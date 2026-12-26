@@ -26,13 +26,13 @@ import com.joseantony.seastone.focus.Shut
 import com.joseantony.seastone.focus.counted
 import com.joseantony.seastone.service.SeastoneAccessibilityService
 import com.joseantony.seastone.ui.AccessibilityWatch
+import com.joseantony.seastone.ui.AppActivity
 import com.joseantony.seastone.ui.AppSelectionActivity
 import com.joseantony.seastone.ui.AppStone
 import com.joseantony.seastone.ui.EmergencyOverrideActivity
 import com.joseantony.seastone.ui.Home
 import com.joseantony.seastone.ui.HomeActions
 import com.joseantony.seastone.ui.HomeScreen
-import com.joseantony.seastone.ui.LimitActivity
 import com.joseantony.seastone.ui.LockSetup
 import com.joseantony.seastone.ui.Permissions
 import com.joseantony.seastone.ui.SessionActivity
@@ -68,7 +68,7 @@ class MainActivity : AppCompatActivity() {
 
         val actions = HomeActions(
             openApp = {
-                startActivity(Intent(this, LimitActivity::class.java).putExtra(LimitActivity.EXTRA_PACKAGE, it))
+                startActivity(AppActivity.intent(this, it))
             },
             addApp = { open(AppSelectionActivity::class.java) },
             sealAll = ::askToSealAll,

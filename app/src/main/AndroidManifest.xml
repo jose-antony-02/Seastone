@@ -79,9 +79,19 @@
             android:parentActivityName=".MainActivity" />
 
         <activity
+            android:name=".ui.AppActivity"
+            android:label="App"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
             android:name=".ui.LimitActivity"
             android:label="Daily limit"
-            android:parentActivityName=".ui.AppSelectionActivity" />
+            android:parentActivityName=".ui.AppActivity" />
+
+        <activity
+            android:name=".ui.SetTimesActivity"
+            android:label="Set times"
+            android:parentActivityName=".ui.AppActivity" />
 
         <activity
             android:name=".ui.EmergencyAppsActivity"

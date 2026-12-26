@@ -272,7 +272,7 @@ private fun Cell(app: AppStone?, radius: Dp, actions: HomeActions) {
     HexStone(
         radius, if (app.sealed) Sea.Dark else Sea.Light,
         Modifier.testTag("stone:${app.packageName}").clip(HexShape)
-            .clickable(onClickLabel = "Change the limit", role = Role.Button) { actions.openApp(app.packageName) },
+            .clickable(onClickLabel = "Open its page", role = Role.Button) { actions.openApp(app.packageName) },
         edge = if (app.sealed) 0f else app.used
     ) {
         Column(Modifier.padding(horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -295,7 +295,7 @@ private fun AppList(home: Home.Stones, actions: HomeActions) {
     home.apps.forEach { app ->
         Card(
             Modifier.testTag("stone:${app.packageName}")
-                .clickable(onClickLabel = "Change the limit", role = Role.Button) { actions.openApp(app.packageName) }
+                .clickable(onClickLabel = "Open its page", role = Role.Button) { actions.openApp(app.packageName) }
         ) {
             Column(Modifier.weight(1f)) {
                 Label(app.name, body(18, weight = FontWeight.Bold))
@@ -394,8 +394,8 @@ private fun SealedStone(app: Pair<String, String>, radius: Dp, actions: HomeActi
 }
 
 @Composable
-private fun Lock() {
-    Canvas(Modifier.size(50.dp, 68.dp).semantics { contentDescription = "Locked" }) {
+internal fun Lock(height: Dp = 68.dp) {
+    Canvas(Modifier.size(height * (50f / 68f), height).semantics { contentDescription = "Locked" }) {
         val w = size.width
         val h = size.height
         val bar = w * 0.16f

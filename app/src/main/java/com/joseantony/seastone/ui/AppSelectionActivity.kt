@@ -34,7 +34,9 @@ import com.joseantony.seastone.data.AppDatabase
 import com.joseantony.seastone.data.models.InstalledApp
 import com.joseantony.seastone.focus.Blocker
 import com.joseantony.seastone.focus.Limit
+import com.joseantony.seastone.focus.FocusController
 import com.joseantony.seastone.focus.Limits
+import com.joseantony.seastone.focus.Seals
 import com.joseantony.seastone.focus.UsageHistory
 import com.joseantony.seastone.ui.theme.BackLink
 import com.joseantony.seastone.ui.theme.BigButton
@@ -141,11 +143,16 @@ class AppSelectionActivity : AppCompatActivity() {
 
     private fun render() {
         val limits = Limits.get(this)
+        val seals = Seals.get(this)
         val blocked = database.getBlockedApps()
         rows = allApps.map { app ->
             val limit = limits.limitFor(app.packageName)
             val pending = limits.pendingFor(app.packageName)
+            val plan = seals.plan(app.packageName)
             val note = when {
+                plan.sealedForGood -> "Sealed"
+                plan.sealed -> "Opens at midnight"
+                plan.times != null -> "Sealed ${SealText.window(this, plan.times)}"
                 pending != null && pending.limit.isNone -> "Limit ends tomorrow"
                 limit != null -> LimitText.of(limit)
                 else -> averages?.let { dailyUse(it[app.packageName] ?: 0L) }
@@ -155,12 +162,13 @@ class AppSelectionActivity : AppCompatActivity() {
         withoutLimit = queue().size
     }
 
-    /** Picked apps that have no limit yet. */
+    /** Picked apps that have no rule yet. */
     private fun queue(): List<String> {
         val limits = Limits.get(this)
         val blocked = database.getBlockedApps()
         return allApps.map { it.packageName }.filter {
-            it in blocked && limits.limitFor(it) == null && Blocker.canLimit(this, it)
+            it in blocked && limits.limitFor(it) == null && Seals.get(this).plan(it).isEmpty &&
+                Blocker.canLimit(this, it)
         }
     }
 
@@ -170,14 +178,16 @@ class AppSelectionActivity : AppCompatActivity() {
             database.addBlockedApp(packageName)
             // Picking it again withdraws a removal that was waiting.
             if (limits.pendingFor(packageName)?.limit?.isNone == true) limits.cancelPending(packageName)
+        } else if (Seals.get(this).plan(packageName).sealed) {
+            Toast.makeText(this, SEALED_MESSAGE, Toast.LENGTH_LONG).show()
         } else {
             database.removeBlockedApp(packageName)
             // The data layer has the last word: during a lock nothing is removed.
             if (packageName in database.getBlockedApps()) {
                 Toast.makeText(this, LOCKED_MESSAGE, Toast.LENGTH_LONG).show()
-            } else if (limits.limitFor(packageName) != null) {
+            } else if (limits.limitFor(packageName) != null || !Seals.get(this).plan(packageName).isEmpty) {
                 // Looser, so it waits for midnight like every other easing.
-                limits.setLimit(packageName, Limit())
+                FocusController.change(this) { it.open(packageName) }
             }
         }
         render()
@@ -185,11 +195,12 @@ class AppSelectionActivity : AppCompatActivity() {
 
     private fun done() {
         val queue = queue()
-        if (queue.isNotEmpty() || database.getBlockedApps().isNotEmpty()) LimitActivity.next(this, queue)
+        if (queue.isNotEmpty() || database.getBlockedApps().isNotEmpty()) AppActivity.next(this, queue)
         finish()
     }
 
     private companion object {
+        const val SEALED_MESSAGE = "A sealed app cannot be removed. Unseal it first."
         const val LOCKED_MESSAGE = "Apps can't be removed while something is sealed"
     }
 }
@@ -246,8 +257,8 @@ fun PickScreen(
     BigButton(
         when (withoutLimit) {
             0 -> "Done"
-            1 -> "Set a limit for 1 app"
-            else -> "Set limits for $withoutLimit apps"
+            1 -> "Set up 1 app"
+            else -> "Set up $withoutLimit apps"
         },
         Sea.Dark, Sea.Lime, onDone, Modifier.testTag("btnPickDone")
     )
