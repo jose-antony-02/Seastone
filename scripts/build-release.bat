@@ -26,14 +26,14 @@ if not "%RESULT%"=="0" (
     exit /b 1
 )
 
-if exist "%OUT%\FocusGuard.apk" del "%OUT%\FocusGuard.apk"
-call "%SIGNER%" sign --ks "%FOCUSGUARD_KEY%" --ks-key-alias focusguard --out "%OUT%\FocusGuard.apk" "%OUT%\app-release-unsigned.apk"
+if exist "%OUT%\Seastone.apk" del "%OUT%\Seastone.apk"
+call "%SIGNER%" sign --ks "%FOCUSGUARD_KEY%" --ks-key-alias focusguard --out "%OUT%\Seastone.apk" "%OUT%\app-release-unsigned.apk"
 if errorlevel 1 goto failed
-call "%SIGNER%" verify --print-certs "%OUT%\FocusGuard.apk"
+call "%SIGNER%" verify --print-certs "%OUT%\Seastone.apk"
 if errorlevel 1 goto failed
 
 echo.
-echo Ready to share: "%OUT%\FocusGuard.apk"
+echo Ready to share: "%OUT%\Seastone.apk"
 exit /b 0
 
 :failed
