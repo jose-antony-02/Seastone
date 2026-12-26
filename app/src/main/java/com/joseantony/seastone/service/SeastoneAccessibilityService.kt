@@ -1,5 +1,6 @@
 package com.joseantony.seastone.service
 
+import com.joseantony.seastone.AppMonitorService
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.KeyguardManager
@@ -445,6 +446,7 @@ class SeastoneAccessibilityService : AccessibilityService() {
     private fun stopWatching() {
         isConnected = false
         instance = null
+        AppMonitorService.takeOver()
         screenRequested = false
         if (receiverRegistered) {
             unregisterReceiver(unlockReceiver)

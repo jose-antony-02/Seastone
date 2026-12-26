@@ -43,7 +43,10 @@ class AppMonitorService : Service() {
             } catch (e: SecurityException) {
                 Log.e(TAG, "Cannot read usage events", e)
             }
-            handler.postDelayed(this, CHECK_INTERVAL)
+            // While the accessibility service is there, this one has nothing to watch.
+            handler.postDelayed(
+                this, if (SeastoneAccessibilityService.isConnected) IDLE_INTERVAL else CHECK_INTERVAL
+            )
         }
     }
 
@@ -59,6 +62,7 @@ class AppMonitorService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        running = this
         if (!isRunning) {
             isRunning = true
             handler.post(tick)
@@ -71,7 +75,14 @@ class AppMonitorService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         isRunning = false
+        if (running === this) running = null
         handler.removeCallbacksAndMessages(null)
+    }
+
+    private fun tickNow() {
+        if (!isRunning) return
+        handler.removeCallbacks(tick)
+        handler.post(tick)
     }
 
     private fun checkCurrentApp(state: FocusState) {
@@ -107,6 +118,13 @@ class AppMonitorService : Service() {
     companion object {
         private const val TAG = "AppMonitorService"
         const val CHECK_INTERVAL = 500L
+        const val IDLE_INTERVAL = 30_000L
+        private var running: AppMonitorService? = null
+
+        /** The accessibility service has gone: watch in its place at once. */
+        fun takeOver() {
+            running?.tickNow()
+        }
         private const val FIRST_LOOK_BACK = 60 * 60_000L
         private const val OVERLAP = 2_000L
 
