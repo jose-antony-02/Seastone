@@ -5,9 +5,6 @@ import android.content.SharedPreferences
 import android.util.Log
 import com.joseantony.seastone.MainActivity
 import com.joseantony.seastone.data.AppDatabase
-import java.time.Instant
-import java.time.LocalTime
-import java.time.ZonedDateTime
 
 /** Records how long the user was locked, for the statistics. */
 interface FocusLog {
@@ -18,15 +15,19 @@ interface FocusLog {
     fun discard()
 }
 
-/** What the daily limits add to the locks. */
+/** What the limits and seals of single apps add to the locks. */
 interface LockExtras {
     fun anyLimits(): Boolean = false
-    /** An app has used up its allowance for today. */
+    /** An app is shut now: sealed, inside its set times or out of allowance. */
     fun anySealed(): Boolean = false
     /** Counts one emergency use; false when today's are all gone. */
     fun spendEmergencyUse(): Boolean = true
     /** A lock has started, so first setup is over. */
     fun lockStarted() = Unit
+    /** The next moment a seal or set time starts or ends by itself. */
+    fun nextSealChange(): Long? = null
+    /** Seals every picked app, for a "Seal all" that was running before an update. */
+    fun sealPicked() = Unit
 
     object None : LockExtras
 }
@@ -42,15 +43,14 @@ class FocusState(
     private val log: FocusLog,
     private val extras: LockExtras = LockExtras.None
 ) {
-    private val focusMode = UntilTimestamp(prefs, KEY_FOCUS_END)
     private val session = UntilTimestamp(prefs, KEY_SESSION_END)
     /** The locks that block the selected apps. */
-    private val reasons: List<LockReason> = listOf(focusMode, session)
+    private val reasons: List<LockReason> = listOf(session)
     /** Locks the whole phone, so it is kept apart from the app locks. */
     private val night = NightLock(prefs)
 
     init {
-        migrateLegacyState()
+        endSealAllOfVersion1()
     }
 
     /**
@@ -101,23 +101,10 @@ class FocusState(
         return true
     }
 
-    /** Protection covers locks, emergency access and apps sealed by a limit. */
+    /** Protection covers locks, emergency access and apps that are shut. */
     fun isProtectingNow(): Boolean = protectionEnabled && (isAnyLockActive() || extras.anySealed())
 
     fun nextNightStart(): Long? = night.nextStart(now(), time.zone())
-
-    val resetHour: Int get() = prefs.getInt(MainActivity.KEY_RESET_HOUR, DEFAULT_RESET_HOUR)
-    val resetMinute: Int get() = prefs.getInt(MainActivity.KEY_RESET_MINUTE, 0)
-
-    fun setResetTime(hour: Int, minute: Int) {
-        prefs.edit()
-            .putInt(MainActivity.KEY_RESET_HOUR, hour)
-            .putInt(MainActivity.KEY_RESET_MINUTE, minute)
-            .apply()
-    }
-
-    /** End of Focus Mode, or null when it is off. */
-    fun focusEndsAt(): Long? = focusMode.activeUntil(now(), time.zone())
 
     /** End of the timed session, or null when none is running. */
     fun sessionEndsAt(): Long? = session.activeUntil(now(), time.zone())
@@ -186,31 +173,11 @@ class FocusState(
         val now = now()
         val zone = time.zone()
         val ends = reasons.mapNotNull { it.activeUntil(now, zone) }
-        val others = listOfNotNull(overrideEndsAt(), nightEndsAt(), night.nextStart(now, zone))
+        val others = listOfNotNull(
+            overrideEndsAt(), nightEndsAt(), night.nextStart(now, zone), extras.nextSealChange()
+        )
         return (ends + others).minOrNull()
     }
-
-    /** The next time the clock shows the reset time, strictly after now. */
-    fun nextResetAt(): Long {
-        val now = Instant.ofEpochMilli(now())
-        val zone = time.zone()
-        val reset = LocalTime.of(resetHour, resetMinute)
-        var date = now.atZone(zone).toLocalDate()
-        var next = ZonedDateTime.of(date, reset, zone)
-        if (!next.toInstant().isAfter(now)) {
-            date = date.plusDays(1)
-            next = ZonedDateTime.of(date, reset, zone)
-        }
-        return next.toInstant().toEpochMilli()
-    }
-
-    /** Starts Focus Mode now; it ends at the next reset time. */
-    fun startFocus() {
-        noteClock()
-        lock(KEY_FOCUS_END, nextResetAt())
-    }
-
-    fun stopFocus() = unlock(KEY_FOCUS_END)
 
     fun startSession(minutes: Int) {
         noteClock()
@@ -282,46 +249,28 @@ class FocusState(
     }
 
     /**
-     * Version 1.1 stored flags and a day-of-year. Anyone locked at upgrade time
-     * stays locked, but only until the next reset time.
+     * Version 1.0's "Seal all" ran until a set time. If it is still running at
+     * the update, the picked apps become sealed instead. The keys are removed
+     * first, so that this happens once.
      */
-    private fun migrateLegacyState() {
-        val hasFocus = prefs.contains(MainActivity.KEY_RESTRICTION_ACTIVE)
-        val hasOverride = prefs.contains(MainActivity.KEY_EMERGENCY_OVERRIDE)
-        if (!hasFocus && !hasOverride) return
-
-        val now = now()
-        val editor = prefs.edit()
-        val wasActive = prefs.getBoolean(MainActivity.KEY_RESTRICTION_ACTIVE, false)
-        val end = if (wasActive) nextResetAt() else null
-        if (end != null) {
-            editor.putLong(KEY_FOCUS_END, end).putLong(KEY_LAST_LOCK_END, end)
-        }
-        if (prefs.getBoolean(MainActivity.KEY_EMERGENCY_OVERRIDE, false)) {
-            val until = minOf(
-                prefs.getLong(MainActivity.KEY_EMERGENCY_UNTIL, 0L),
-                now + OVERRIDE_MINUTES * MINUTE
-            )
-            editor.putLong(KEY_OVERRIDE_FROM, now).putLong(KEY_OVERRIDE_UNTIL, until)
-        }
-        editor.remove(MainActivity.KEY_RESTRICTION_ACTIVE)
-            .remove(MainActivity.KEY_RESTRICTION_START_DAY)
-            .remove(MainActivity.KEY_EMERGENCY_OVERRIDE)
-            .remove(MainActivity.KEY_EMERGENCY_UNTIL)
-            .apply()
-        // A record left open by 1.1 has no trustworthy start of blocking.
-        if (log.isOpen()) log.discard()
-        if (wasActive) log.begin(now)
+    private fun endSealAllOfVersion1() {
+        val end = prefs.getLong(KEY_FOCUS_END, 0L)
+        if (!prefs.contains(KEY_FOCUS_END) && !prefs.contains(KEY_RESET_HOUR)) return
+        val running = end > now()
+        prefs.edit().remove(KEY_FOCUS_END).remove(KEY_RESET_HOUR).remove(KEY_RESET_MINUTE).commit()
+        if (running) extras.sealPicked()
     }
 
     companion object {
-        const val DEFAULT_RESET_HOUR = 22
         const val OVERRIDE_MINUTES = 30
         private const val MINUTE = 60_000L
         private const val CLOCK_TOLERANCE = 5 * MINUTE
         private const val KEY_CLOCK_BASE = "clock_offset_at_lock"
         private const val KEY_PROTECT = "protect_during_locks"
+        // Stored by version 1.0.
         private const val KEY_FOCUS_END = "focus_end_at"
+        private const val KEY_RESET_HOUR = "reset_hour"
+        private const val KEY_RESET_MINUTE = "reset_minute"
         private const val KEY_SESSION_END = "session_end_at"
         private const val KEY_OVERRIDE_FROM = "override_from_at"
         private const val KEY_OVERRIDE_UNTIL = "override_until_at"
@@ -333,6 +282,7 @@ class FocusState(
             AppDatabase.getInstance(context),
             object : LockExtras {
                 private val limits get() = Limits.get(context)
+                private val seals get() = Seals.get(context)
                 // A fault in the limits must not take the locks down with it.
                 private fun <T> safely(otherwise: T, action: () -> T): T = try {
                     action()
@@ -340,8 +290,17 @@ class FocusState(
                     Log.e("FocusState", "The limits failed", e)
                     otherwise
                 }
-                override fun anyLimits() = safely(false) { limits.limitedApps().isNotEmpty() }
-                override fun anySealed() = safely(false) { limits.anySealed() }
+                override fun anyLimits() =
+                    safely(false) { limits.limitedApps().isNotEmpty() } ||
+                        safely(false) { seals.apps().isNotEmpty() }
+                override fun anySealed() =
+                    safely(false) { limits.anySealed() } || safely(false) { seals.anyShut() }
+                override fun nextSealChange() = safely(null) { seals.nextChange() }
+                override fun sealPicked() = safely(Unit) {
+                    val picked = AppDatabase.getInstance(context).getBlockedApps() + limits.limitedApps()
+                    seals.sealQuietly(picked.filter { Blocker.canLimit(context, it) }.toSet())
+                    limits.finishSetup()
+                }
                 override fun spendEmergencyUse() = safely(true) { limits.spendEmergencyUse() }
                 override fun lockStarted() = safely(Unit) { limits.finishSetup() }
             }

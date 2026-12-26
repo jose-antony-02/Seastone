@@ -318,7 +318,7 @@ class LimitJourneyTest {
     @Test fun sealAllAlsoSealsAnAppThatOnlyHasALimit() {
         limits.setLimit("com.video", Limit(minutes = 30))
         assertEquals(Verdict.ALLOW, verdict("com.video"))
-        state.startFocus()
+        sealAll()
         assertEquals(Verdict.LOCKED, verdict("com.video"))
         assertEquals(Verdict.ALLOW, verdict("com.other"))
         use("com.video", 1)
@@ -335,7 +335,7 @@ class LimitJourneyTest {
         emergencyApps("com.maps")
         limits.setLimit("com.maps", Limit(minutes = 30))
         limits.setLimit("com.android.dialer", Limit(minutes = 30))
-        state.startFocus()
+        sealAll()
         assertEquals(Verdict.LOCKED, verdict("com.maps"))
         assertEquals(Verdict.ALLOW, verdict("com.android.dialer"))
         state.startOverride()
@@ -346,7 +346,7 @@ class LimitJourneyTest {
         app.getSharedPreferences(Limits.PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putString("limit:com.video", "broken").commit()
         database.addBlockedApp("com.bad")
-        state.startFocus()
+        state.startSession(15)
         assertEquals(Verdict.ALLOW, verdict("com.video"))
         assertEquals(Verdict.LOCKED, verdict("com.bad"))
     }
@@ -355,7 +355,7 @@ class LimitJourneyTest {
         install("com.video", "Videos")
         grantRequiredPermissions()
         limits.setLimit("com.video", Limit(minutes = 30))
-        state.startFocus()
+        state.startSession(15)
         Robolectric.buildActivity(MainActivity::class.java).setup()
         compose.onNodeWithText("Videos").assertExists()
     }
@@ -373,7 +373,7 @@ class LimitJourneyTest {
         advance(2)
         limits.setLimit("com.video", Limit(minutes = 30))
         database.addBlockedApp("com.bad")
-        state.startFocus()
+        sealAll()
         assertTrue(state.startOverride())
         Robolectric.buildActivity(MainActivity::class.java).setup()
         stoneSays("com.maps", "Open now")
@@ -384,17 +384,5 @@ class LimitJourneyTest {
 
     private fun stoneSays(name: String, note: String) {
         compose.onNodeWithTag("stone:$name").assert(hasText(note, substring = true))
-    }
-
-    private fun install(name: String, label: String) {
-        shadowOf(app.packageManager).installPackage(
-            android.content.pm.PackageInfo().apply {
-                packageName = name
-                applicationInfo = android.content.pm.ApplicationInfo().also {
-                    it.packageName = name
-                    it.nonLocalizedLabel = label
-                }
-            }
-        )
     }
 }

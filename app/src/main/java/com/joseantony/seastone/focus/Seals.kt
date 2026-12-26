@@ -79,6 +79,10 @@ class Seals(
         }
     }
 
+    /** Seals them without an undo: for carrying over an older version's seal. */
+    @Synchronized
+    fun sealQuietly(packages: Set<String>) = packages.forEach { write(it, plan(it).seal()) }
+
     /** Whether this call sealed it: an app already sealed is left as it is. */
     private fun sealOne(packageName: String, at: Long = clock.elapsed()): Boolean {
         val plan = plan(packageName)

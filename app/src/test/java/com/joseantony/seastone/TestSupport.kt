@@ -10,6 +10,8 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.pm.ResolveInfo
 import android.content.pm.ServiceInfo
 import com.joseantony.seastone.data.AppDatabase
+import com.joseantony.seastone.focus.FocusController
+import com.joseantony.seastone.focus.Limits
 import com.joseantony.seastone.focus.NightGuard
 import com.joseantony.seastone.focus.NightScreens
 import com.joseantony.seastone.focus.TimeSource
@@ -45,6 +47,28 @@ fun SeastoneAccessibilityService.open(packageName: String, className: String? = 
 fun emergencyApps(vararg names: String) {
     app.getSharedPreferences(com.joseantony.seastone.focus.Limits.PREFS_NAME, Context.MODE_PRIVATE)
         .edit().putStringSet("emergency_apps", names.toSet()).commit()
+}
+
+/** What "Seal all" does, also for apps that a test has not installed. */
+fun sealAll() {
+    val apps = AppDatabase.getInstance(app).getBlockedApps() + Limits.get(app).limitedApps()
+    FocusController.change(app) {
+        it.sealAll(apps)
+        Limits.get(app).finishSetup()
+    }
+}
+
+/** Makes [packageName] look installed. */
+fun install(packageName: String, label: String = packageName) {
+    shadowOf(app.packageManager).installPackage(
+        android.content.pm.PackageInfo().also { info ->
+            info.packageName = packageName
+            info.applicationInfo = android.content.pm.ApplicationInfo().also {
+                it.packageName = packageName
+                it.nonLocalizedLabel = label
+            }
+        }
+    )
 }
 
 /** Moves both the clock the app reads and any posted work. */

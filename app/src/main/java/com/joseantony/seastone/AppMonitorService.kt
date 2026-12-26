@@ -33,7 +33,7 @@ class AppMonitorService : Service() {
     private val tick = object : Runnable {
         override fun run() {
             val state = FocusState.get(this@AppMonitorService)
-            if (!state.isLocked()) {
+            if (!Blocker.anythingShut(this@AppMonitorService, state)) {
                 FocusController.refresh(this@AppMonitorService, state)
                 stopSelf()
                 return

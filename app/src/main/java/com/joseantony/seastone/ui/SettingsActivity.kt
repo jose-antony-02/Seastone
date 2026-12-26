@@ -43,8 +43,6 @@ import com.joseantony.seastone.ui.theme.body
 data class Permission(val tag: String, val name: String, val allowed: Boolean)
 
 data class SettingsState(
-    val sealEnd: String,
-    val canChangeSealEnd: Boolean,
     val night: String,
     val nightOn: Boolean,
     /** Night seal is running, so nothing about it can change. */
@@ -56,7 +54,6 @@ data class SettingsState(
 )
 
 class SettingsActions(
-    val sealEnd: () -> Unit = {},
     val emergencyApps: () -> Unit = {},
     val nightToggle: () -> Unit = {},
     val nightTimes: () -> Unit = {},
@@ -81,7 +78,6 @@ class SettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val actions = SettingsActions(
-            sealEnd = { controls.pickResetTime() },
             emergencyApps = { startActivity(Intent(this, EmergencyAppsActivity::class.java)) },
             nightToggle = { controls.toggleNightLock() },
             nightTimes = { controls.pickNightTimes() },
@@ -127,8 +123,6 @@ class SettingsActivity : AppCompatActivity() {
     private fun render() {
         val state = FocusState.get(this)
         shown = SettingsState(
-            sealEnd = "Seal all ends at ${controls.minuteText(state.resetHour * 60 + state.resetMinute)}",
-            canChangeSealEnd = state.focusEndsAt() == null,
             night = controls.nightStatus(),
             nightOn = state.nightEnabled,
             nightFixed = state.nightEndsAt() != null,
@@ -186,10 +180,6 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) = Screen {
     )
     Choice("Change the times", actions.nightTimes, "btnNightTimes", !state.nightFixed)
     Choice("Try it for 5 minutes", actions.nightTest, "btnNightTest", !state.nightFixed)
-
-    Section("Seal all")
-    Label(state.sealEnd, body(17), Modifier.padding(bottom = 12.dp).testTag("tvResetTime"))
-    Choice("Change the end time", actions.sealEnd, "btnResetTime", state.canChangeSealEnd)
 
     Section("Emergency")
     Choice("Emergency apps", actions.emergencyApps, "btnEmergencyApps")

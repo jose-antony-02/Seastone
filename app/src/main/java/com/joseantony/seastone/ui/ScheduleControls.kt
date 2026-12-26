@@ -10,7 +10,7 @@ import com.joseantony.seastone.focus.DeviceSignals
 import com.joseantony.seastone.focus.FocusState
 import com.joseantony.seastone.service.SeastoneAccessibilityService
 
-/** Changing the reset time and Night Lock, shared by the main and settings screens. */
+/** Changing Night seal. */
 class ScheduleControls(
     private val activity: AppCompatActivity,
     private val lockSetup: LockSetup,
@@ -25,19 +25,6 @@ class ScheduleControls(
             end != null -> "Sealed until ${Times.clock(activity, end)}"
             state.nightEnabled -> "On. Every day from $window."
             else -> "Off. Set to $window."
-        }
-    }
-
-    fun pickResetTime() {
-        val state = state
-        if (state.focusEndsAt() != null) {
-            toast("This cannot change while everything is sealed")
-            return
-        }
-        pickMinute("Seal all ends at", state.resetHour * 60 + state.resetMinute) { minute ->
-            state.setResetTime(minute / 60, minute % 60)
-            onChanged()
-            toast("Seal all will end at ${minuteText(minute)}")
         }
     }
 

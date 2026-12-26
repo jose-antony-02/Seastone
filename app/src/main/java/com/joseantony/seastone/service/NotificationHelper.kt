@@ -24,7 +24,6 @@ class NotificationHelper(private val context: Context) {
         const val NOTIFICATION_ID_SERVICE = 1
         const val NOTIFICATION_ID_REMINDER = 2
         private const val NOTIFICATION_ID_LIMIT = 1004
-        const val NOTIFICATION_ID_FOCUS_ENDING = 3
     }
 
     init {
@@ -44,7 +43,7 @@ class NotificationHelper(private val context: Context) {
                     "Reminders",
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
-                    description = "Before a seal starts or ends"
+                    description = "Before Night seal starts, and before a daily limit runs out"
                 },
                 NotificationChannel(
                     CHANNEL_ID_SERVICE,
@@ -74,7 +73,7 @@ class NotificationHelper(private val context: Context) {
                 if (FocusState.get(context).nightEndsAt() != null) {
                     "Night seal is on"
                 } else {
-                    "Your picked apps are sealed"
+                    "Some of your apps are sealed"
                 }
             )
             .setSmallIcon(R.drawable.ic_stat_stone)
@@ -125,26 +124,6 @@ class NotificationHelper(private val context: Context) {
             .notify(NOTIFICATION_ID_LIMIT, notification)
         // Seen even where notifications were not allowed.
         Toast.makeText(context, "$left left for $name", Toast.LENGTH_LONG).show()
-    }
-
-    fun showFocusEndingSoonNotification() {
-        val intent = Intent(context, MainActivity::class.java)
-        val pendingIntent = PendingIntent.getActivity(
-            context, 0, intent, PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID_REMINDERS)
-            .setContentTitle("Seal all ends soon")
-            .setContentText("Your apps open again in 10 minutes.")
-            .setSmallIcon(R.drawable.ic_stat_stone)
-            .setColor(context.getColor(R.color.stone_dark))
-            .setContentIntent(pendingIntent)
-            .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
-            .build()
-
-        val notificationManager = context.getSystemService(NotificationManager::class.java)
-        notificationManager.notify(NOTIFICATION_ID_FOCUS_ENDING, notification)
     }
 
     fun cancelNotification(notificationId: Int) {

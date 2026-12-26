@@ -98,8 +98,9 @@ class DeviceRunFixesTest {
             "com.google.android.apps.safetyhub", "com.android.camera2").forEach { install(it) }
         install("com.video")
         assertEquals(listOf("com.video"), listed())
-        state.startFocus()
+        sealAll()
         database.setBlockedApps(setOf("com.android.settings", "com.google.android.apps.safetyhub"))
+        com.joseantony.seastone.focus.Seals.get(app).seal("com.android.settings")
         assertFalse(Blocker.mustBlock(app, state, "com.android.settings"))
         assertFalse(Blocker.mustBlock(app, state, "com.google.android.apps.safetyhub"))
     }
@@ -131,7 +132,7 @@ class DeviceRunFixesTest {
         install("com.bad", flags = 0)
         install("com.launcher", flags = 0)
         database.addBlockedApp("com.bad")
-        state.startFocus()
+        sealAll()
     }
 
     @Test fun anActivityEventBlocksWithoutReadingTheWindow() {

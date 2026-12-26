@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.joseantony.seastone.focus.FocusState
 import com.joseantony.seastone.focus.Limits
+import com.joseantony.seastone.focus.Seals
+import com.joseantony.seastone.focus.Shut
 import com.joseantony.seastone.focus.Verdict
 import com.joseantony.seastone.focus.counted
 import com.joseantony.seastone.ui.EmergencyOverrideActivity
@@ -69,7 +71,8 @@ class BlockActivity : AppCompatActivity() {
         val reason = intent.getStringExtra("reason")
             ?.let { name -> Verdict.values().firstOrNull { it.name == name } } ?: Verdict.LOCKED
         val sealed = reason == Verdict.SEALED_TIME || reason == Verdict.SEALED_OPENS
-        val content = if (sealed) sealedContent(blockedPackage, appName, reason) else lockedContent(appName)
+        val content = if (sealed) sealedContent(blockedPackage, appName, reason)
+        else lockedContent(blockedPackage, appName)
         setContent {
             BlockScreen(content, ::goToHomeScreen) {
                 startActivity(Intent(this, EmergencyOverrideActivity::class.java))
@@ -88,11 +91,18 @@ class BlockActivity : AppCompatActivity() {
         }, if (sealed) 8000L else 3000L)
     }
 
-    private fun lockedContent(appName: String): Blocked {
-        val state = FocusState.get(this)
-        val end = state.focusEndsAt() ?: state.sessionEndsAt()
-        val until = end?.let { " until ${Times.clock(this, it)}" }.orEmpty()
-        return Blocked("$appName has no power$until", "You sealed it.", "No stop button. Calls still work.")
+    private fun lockedContent(packageName: String, appName: String): Blocked {
+        val shut = Seals.get(this).shut(packageName)
+        val (until, detail) = when (shut?.why) {
+            Shut.Why.SEALED -> "" to "You sealed it."
+            Shut.Why.OPENING -> " until midnight" to "You asked to unseal it."
+            Shut.Why.SET_TIMES -> " until ${Times.clock(this, shut.until!!)}" to "You set these times."
+            null -> FocusState.get(this).sessionEndsAt()
+                ?.let { " until ${Times.clock(this, it)}" }.orEmpty() to "You sealed it."
+        }
+        val emergency = emergency(packageName)
+        val note = if (emergency.second) emergency.first else "Calls still work."
+        return Blocked("$appName has no power$until", detail, note, emergency.second)
     }
 
     private fun sealedContent(packageName: String, appName: String, reason: Verdict): Blocked {
@@ -102,14 +112,20 @@ class BlockActivity : AppCompatActivity() {
         } else {
             "You opened it ${counted(limits.usage(packageName).opens, "time")} today."
         }
+        val (note, canOpen) = emergency(packageName)
+        return Blocked("$appName has no power until midnight", used, note, canOpen)
+    }
+
+    /** What to say about emergency access, and whether it can open the app. */
+    private fun emergency(packageName: String): Pair<String, Boolean> {
+        val limits = Limits.get(this)
         val inList = packageName in limits.emergencyApps()
         val canOpen = inList && limits.emergencyUsesLeft() > 0
-        val note = when {
+        return when {
             !inList -> "No emergency access for this app"
             canOpen -> "Emergency access can open it"
             else -> "No emergency uses are left today"
-        }
-        return Blocked("$appName has no power until midnight", used, note, canOpen)
+        } to canOpen
     }
 
     private fun goToHomeScreen() {

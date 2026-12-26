@@ -180,7 +180,7 @@ class NightScheduleTest {
         enableAt()
         time.at("2026-03-10T23:00")
         assertFalse(state().isBlockingNow())
-        state().startFocus()
+        state().startSession(600)
         assertTrue(state().isBlockingNow())
         assertTrue(state().isNightBlockingNow())
         state().startOverride()

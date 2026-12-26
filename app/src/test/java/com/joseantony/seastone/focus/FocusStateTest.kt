@@ -1,7 +1,6 @@
 package com.joseantony.seastone.focus
 
 import android.content.Context
-import com.joseantony.seastone.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -57,39 +56,8 @@ class FocusStateTest {
         time.at("2026-03-10T15:00")
     }
 
-    @Test fun focusBlocksImmediatelyAndEndsAtTheNextReset() {
-        state().startFocus()
-        assertTrue(state().isBlockingNow())
-        assertEquals("2026-03-10T22:00", time.local(state().focusEndsAt()))
-    }
-
-    @Test fun startingAfterTheResetTimeRunsAcrossMidnight() {
-        time.at("2026-03-10T23:00")
-        state().startFocus()
-        time.at("2026-03-11T00:30")
-        assertTrue(state().isBlockingNow())
-        time.at("2026-03-11T21:59")
-        assertTrue(state().isBlockingNow())
-        time.at("2026-03-11T22:00")
-        assertFalse(state().isLocked())
-    }
-
-    @Test fun startingExactlyAtTheResetTimeLocksForADay() {
-        time.at("2026-03-10T22:00")
-        state().startFocus()
-        assertEquals("2026-03-11T22:00", time.local(state().focusEndsAt()))
-    }
-
-    @Test fun newYearIsNotSpecial() {
-        time.at("2026-12-31T23:30")
-        state().startFocus()
-        time.at("2027-01-01T10:00")
-        assertTrue(state().isBlockingNow())
-        assertEquals("2027-01-01T22:00", time.local(state().focusEndsAt()))
-    }
-
     @Test fun lockSurvivesARestartAndEndsWithoutAnyAlarm() {
-        state().startFocus()
+        state().startSession(7 * 60)
         time.forward(60)
         assertTrue(state().isBlockingNow())
         time.forward(24 * 60)
@@ -106,16 +74,8 @@ class FocusStateTest {
         assertFalse(state().isLocked())
     }
 
-    @Test fun stoppingASessionLeavesFocusModeOn() {
-        state().startFocus()
-        state().startSession(25)
-        state().stopSession()
-        assertNull(state().sessionEndsAt())
-        assertTrue(state().isBlockingNow())
-    }
-
     @Test fun overridePausesForThirtyMinutesThenBlockingResumes() {
-        state().startFocus()
+        state().startSession(7 * 60)
         state().startOverride()
         assertNotNull(state().overrideEndsAt())
         assertTrue("the lock itself stays on", state().isBlockingNow())
@@ -127,7 +87,7 @@ class FocusStateTest {
     }
 
     @Test fun turningTheClockBackEndsAnOverride() {
-        state().startFocus()
+        state().startSession(7 * 60)
         state().startOverride()
         time.forward(-10)
         assertNull(state().overrideEndsAt())
@@ -135,24 +95,17 @@ class FocusStateTest {
     }
 
     @Test fun movingTheClockForwardPastTheEndUnlocks() {
-        state().startFocus()
+        state().startSession(7 * 60)
         time.forward(8 * 60)
         assertFalse(state().isLocked())
     }
 
     @Test fun changingTimeZoneKeepsTheSameRemainingTime() {
-        state().startFocus()
-        val before = state().focusEndsAt()
+        state().startSession(7 * 60)
+        val before = state().sessionEndsAt()
         time.zoneId = ZoneId.of("Europe/London")
-        assertEquals(before, state().focusEndsAt())
+        assertEquals(before, state().sessionEndsAt())
         assertTrue(state().isBlockingNow())
-    }
-
-    @Test fun daylightSavingKeepsTheResetAtTheSameWallTime() {
-        time.zoneId = ZoneId.of("Europe/London")
-        time.at("2026-03-28T23:00")
-        state().startFocus()
-        assertEquals("2026-03-29T22:00", time.local(state().focusEndsAt()))
     }
 
     @Test fun statisticsStopAtTheEndOfTheLockNotWhenNoticed() {
@@ -177,21 +130,22 @@ class FocusStateTest {
         assertEquals(listOf(25L), log.minutes)
     }
 
-    @Test fun upgradingWhileLockedGetsAnEnd() {
-        prefs.edit()
-            .putBoolean(MainActivity.KEY_RESTRICTION_ACTIVE, true)
-            .putInt(MainActivity.KEY_RESTRICTION_START_DAY, 1)
-            .commit()
-        assertEquals("2026-03-10T22:00", time.local(state().focusEndsAt()))
-        assertFalse(prefs.contains(MainActivity.KEY_RESTRICTION_ACTIVE))
-        time.at("2026-03-10T22:00")
-        assertFalse(state().isLocked())
+    /** Version 1.0 stored when "Seal all" ended. */
+    private fun upgrade(endsIn: Long): Int {
+        prefs.edit().putLong("focus_end_at", time.now() + endsIn)
+            .putInt("reset_hour", 22).putInt("reset_minute", 0).commit()
+        var sealed = 0
+        val extras = object : LockExtras {
+            override fun sealPicked() { sealed++ }
+        }
+        FocusState(prefs, time, log, extras)
+        FocusState(prefs, time, log, extras)
+        assertFalse(prefs.contains("focus_end_at") || prefs.contains("reset_hour"))
+        return sealed
     }
 
-    @Test fun upgradingWhileUnlockedStaysUnlocked() {
-        prefs.edit().putBoolean(MainActivity.KEY_RESTRICTION_ACTIVE, false).commit()
-        log.begin(time.now())
-        assertFalse(state().isLocked())
-        assertFalse(log.isOpen())
-    }
+    @Test fun aSealAllRunningAtTheUpdateSealsTheAppsOnce() = assertEquals(1, upgrade(60_000))
+
+    @Test fun aSealAllThatHadEndedIsOnlyCleanedUp() = assertEquals(0, upgrade(-60_000))
+
 }

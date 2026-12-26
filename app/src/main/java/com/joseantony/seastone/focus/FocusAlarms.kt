@@ -14,7 +14,6 @@ import com.joseantony.seastone.service.ReminderReceiver
  */
 object FocusAlarms {
     private const val REQUEST_CHANGE = 0
-    private const val REQUEST_ENDING_SOON = 1
     private const val REQUEST_NIGHT_SOON = 2
     const val SOON_MILLIS = 10 * 60_000L
 
@@ -22,9 +21,6 @@ object FocusAlarms {
         val now = state.now()
         val change = Intent(context, ResetReceiver::class.java)
         set(context, REQUEST_CHANGE, change, onWallClock(state.nextChangeAt(), now))
-
-        val ending = state.focusEndsAt()?.minus(SOON_MILLIS)?.takeIf { it > now }
-        set(context, REQUEST_ENDING_SOON, reminder(context, ReminderReceiver.FOCUS_ENDING), onWallClock(ending, now))
 
         val starting = state.nextNightStart()?.minus(SOON_MILLIS)?.takeIf { it > now }
         set(context, REQUEST_NIGHT_SOON, reminder(context, ReminderReceiver.NIGHT_STARTING), onWallClock(starting, now))

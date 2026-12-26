@@ -6,6 +6,8 @@ import com.joseantony.seastone.data.models.DailyStats
 import com.joseantony.seastone.data.models.BlockedAttempt
 import com.joseantony.seastone.focus.FocusLog
 import com.joseantony.seastone.focus.FocusState
+import com.joseantony.seastone.focus.Seals
+import android.util.Log
 import java.util.*
 
 class AppDatabase private constructor(private val context: Context) : FocusLog {
@@ -66,14 +68,23 @@ class AppDatabase private constructor(private val context: Context) : FocusLog {
 
     /**
      * The one place the block list is written. While anything is locked (also
-     * during an emergency override) apps can be added but not removed.
+     * during an emergency override) apps can be added but not removed, and a
+     * sealed app can never be removed.
      */
     fun setBlockedApps(apps: Set<String>) {
-        val kept = if (canRemoveApps()) apps else apps + getBlockedApps()
+        val current = getBlockedApps()
+        val kept = apps + if (canRemoveApps()) current.filter(::isSealed) else current
         prefs.edit().putStringSet(KEY_BLOCKED_APPS, kept).apply()
     }
 
     fun canRemoveApps(): Boolean = !FocusState.get(context).isAnyLockActive()
+
+    private fun isSealed(packageName: String): Boolean = try {
+        Seals.get(context).plan(packageName).sealed
+    } catch (e: RuntimeException) {
+        Log.e("AppDatabase", "Could not read a seal", e)
+        false
+    }
 
     fun addBlockedApp(packageName: String) = setBlockedApps(getBlockedApps() + packageName)
 

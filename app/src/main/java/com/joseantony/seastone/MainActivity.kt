@@ -21,6 +21,8 @@ import com.joseantony.seastone.focus.DeviceSignals
 import com.joseantony.seastone.focus.FocusController
 import com.joseantony.seastone.focus.FocusState
 import com.joseantony.seastone.focus.Limits
+import com.joseantony.seastone.focus.Seals
+import com.joseantony.seastone.focus.Shut
 import com.joseantony.seastone.focus.counted
 import com.joseantony.seastone.service.SeastoneAccessibilityService
 import com.joseantony.seastone.ui.AccessibilityWatch
@@ -51,13 +53,8 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val PREFS_NAME = "SeastonePrefs"
-        const val KEY_RESET_HOUR = "reset_hour"
-        const val KEY_RESET_MINUTE = "reset_minute"
-        // Written by version 1.1; read once to carry its state over.
-        const val KEY_RESTRICTION_ACTIVE = "restriction_active"
-        const val KEY_RESTRICTION_START_DAY = "restriction_start_day"
-        const val KEY_EMERGENCY_OVERRIDE = "emergency_override"
-        const val KEY_EMERGENCY_UNTIL = "emergency_until"
+        /** Set by the widget: ask to seal everything. */
+        const val EXTRA_SEAL_ALL = "seal_all"
         private const val KEY_USAGE_OFFERED = "usage_access_offered"
         /** How often the time still to go is rewritten. */
         private const val TICK_MILLIS = 30_000L
@@ -75,6 +72,10 @@ class MainActivity : AppCompatActivity() {
             },
             addApp = { open(AppSelectionActivity::class.java) },
             sealAll = ::askToSealAll,
+            undo = {
+                FocusController.change(this) { it.undoAll() }
+                updateUI()
+            },
             holdHint = {
                 Toast.makeText(this, "Hold the green stone to seal every app", Toast.LENGTH_SHORT).show()
             },
@@ -115,43 +116,30 @@ class MainActivity : AppCompatActivity() {
     private fun updateUI() {
         val state = FocusState.get(this)
         val limits = Limits.get(this)
-        val apps = database.getBlockedApps() + limits.limitedApps()
-        val names = apps.mapNotNull { packageName -> label(packageName)?.let { packageName to it } }
+        val seals = Seals.get(this)
+        val names = Blocker.yourApps(this)
+            .mapNotNull { packageName -> label(packageName)?.let { packageName to it } }
             .sortedBy { it.second.lowercase() }
 
         val done = listOf(
             SeastoneAccessibilityService.isEnabled(this),
             DeviceSignals.isAdmin(this),
-            apps.isNotEmpty()
+            names.isNotEmpty()
         )
         val emergency = state.canUseEmergency()
         val override = state.overrideEndsAt()
-        val focus = state.focusEndsAt()
         val session = state.sessionEndsAt()
         val night = state.nightEndsAt()
-        val end = listOfNotNull(focus, session, night).maxOrNull()
+        val undo = seals.undoAllSeconds()
 
         home = when {
             done.contains(false) -> Home.Setup(done, emergency)
-            override == null && end != null -> Home.AllSealed(
-                Times.clock(this, end), Times.duration(end - state.now()),
-                // Picked apps and apps with a limit: a seal closes both.
-                names.map { it.second },
-                timer = session != null, emergency = emergency
+            override == null && session != null -> Home.AllSealed(
+                Times.clock(this, session), Times.duration(session - state.now()),
+                names, timer = true, emergency = emergency
             )
             else -> Home.Stones(
-                names.map { (packageName, name) ->
-                    // Emergency access opens some apps; a seal still holds the others.
-                    when {
-                        override == null -> stone(limits, packageName, name)
-                        Blocker.isOpenForEmergency(this, state, packageName) ->
-                            AppStone(packageName, name, "Open now")
-                        night != null || Blocker.mustBlock(this, state, packageName) ->
-                            AppStone(packageName, name, "Sealed", 1f, true)
-                        else -> stone(limits, packageName, name)
-                    }
-                },
-                Times.clock(this, state.nextResetAt()),
+                names.map { (packageName, name) -> stone(state, limits, seals, packageName, name) },
                 if (state.nightEnabled) {
                     "${Times.minuteOfDay(this, state.nightStartMinute)} to " +
                         Times.minuteOfDay(this, state.nightEndMinute)
@@ -159,28 +147,53 @@ class MainActivity : AppCompatActivity() {
                     null
                 },
                 override?.let { "Emergency apps are open until ${Times.clock(this, it)}" },
-                emergency
+                emergency,
+                canSealAll = Blocker.leftToSeal(this).isNotEmpty(),
+                undoSeconds = undo
             )
         }
 
-        // Redraw when the current lock or override runs out, and as its time passes.
+        // Redraw when something starts or runs out, and as its time passes.
         uiHandler.removeCallbacksAndMessages(null)
         val change = state.nextChangeAt()?.let { (it - state.now()).coerceAtLeast(0) + 500 }
-        val tick = if (end != null) TICK_MILLIS else null
+        val tick = when {
+            undo > 0 -> 1000L
+            session != null -> TICK_MILLIS
+            else -> null
+        }
         listOfNotNull(change, tick).minOrNull()?.let { uiHandler.postDelayed({ refreshAll() }, it) }
     }
 
-    private fun stone(limits: Limits, packageName: String, name: String): AppStone {
-        val limit = limits.limitFor(packageName) ?: return AppStone(packageName, name, "No limit")
+    private fun stone(
+        state: FocusState, limits: Limits, seals: Seals, packageName: String, name: String
+    ): AppStone {
+        fun sealed(note: String) = AppStone(packageName, name, note, 1f, true)
+        val override = state.overrideEndsAt() != null
+        // Emergency access opens some apps; a seal still holds the others.
+        if (override && Blocker.isOpenForEmergency(this, state, packageName)) {
+            return AppStone(packageName, name, "Open now")
+        }
+        val shut = seals.shut(packageName)
+        return when {
+            shut?.why == Shut.Why.SEALED -> sealed("Sealed")
+            shut?.why == Shut.Why.OPENING -> sealed("Opens at midnight")
+            shut != null -> sealed("Until ${Times.clock(this, shut.until!!)}")
+            state.nightEndsAt() != null || state.sessionEndsAt() != null -> sealed("Sealed")
+            else -> limitStone(limits, packageName, name)
+        }
+    }
+
+    private fun limitStone(limits: Limits, packageName: String, name: String): AppStone {
+        val limit = limits.limitFor(packageName) ?: return AppStone(packageName, name, "Open")
         if (limits.sealOf(packageName) != null) return AppStone(packageName, name, "Sealed", 1f, true)
         val usage = limits.usage(packageName)
         return when {
             limit.minutes != null -> AppStone(
-                packageName, name, "${limits.minutesLeft(packageName)} min",
+                packageName, name, "${limits.minutesLeft(packageName)} min left",
                 usage.usedMillis / (limit.minutes * 60_000f)
             )
             limit.opens != null -> AppStone(
-                packageName, name, counted((limit.opens - usage.opens).coerceAtLeast(0), "open"),
+                packageName, name, "${counted((limit.opens - usage.opens).coerceAtLeast(0), "open")} left",
                 usage.opens / limit.opens.toFloat()
             )
             else -> AppStone(packageName, name, "Pause first")
@@ -203,21 +216,38 @@ class MainActivity : AppCompatActivity() {
             updateUI()
             return
         }
-        val end = Times.clock(this, FocusState.get(this).nextResetAt())
+        if (Blocker.leftToSeal(this).isEmpty()) return
         AlertDialog.Builder(this)
-            .setTitle("Seal every app until $end?")
-            .setMessage("The apps you picked close right away. There is no stop button.")
-            .setPositiveButton("Seal all") { _, _ -> lockSetup.beforeLock { startFocusMode() } }
+            .setTitle("Seal every app?")
+            .setMessage(
+                "Each app stays shut until you unseal it, and unsealing starts at midnight. " +
+                    "You can undo for one minute."
+            )
+            .setPositiveButton("Seal all") { _, _ -> lockSetup.beforeLock { sealAll() } }
             .setNegativeButton("Cancel", null)
             .show()
     }
 
-    private fun startFocusMode() {
-        Log.d(TAG, "Starting focus mode")
-        val state = FocusState.get(this)
-        state.startFocus()
-        FocusController.refresh(this, state)
+    private fun sealAll() {
+        Log.d(TAG, "Sealing all")
+        FocusController.change(this) {
+            it.sealAll(Blocker.leftToSeal(this))
+            Limits.get(this).finishSetup()
+        }
         updateUI()
+    }
+
+    /** The widget asks through the intent; answered once. */
+    private fun sealAllIfAsked() {
+        if (!intent.getBooleanExtra(EXTRA_SEAL_ALL, false)) return
+        intent.removeExtra(EXTRA_SEAL_ALL)
+        val state = FocusState.get(this)
+        if (state.nightEndsAt() == null && state.overrideEndsAt() == null) askToSealAll()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
     }
 
     private val accessibilityWatch = AccessibilityWatch(this) { refreshAll() }
@@ -235,6 +265,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         refreshAll()
+        sealAllIfAsked()
     }
 
     override fun onPause() {

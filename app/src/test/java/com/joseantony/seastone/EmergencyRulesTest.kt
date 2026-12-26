@@ -35,7 +35,7 @@ class EmergencyRulesTest {
     private fun blocked(name: String) = Blocker.mustBlock(app, state, name)
 
     @Test fun onlyEmergencyAppsOpenDuringFocusOrASession() {
-        state.startFocus()
+        sealAll()
         assertTrue(blocked("com.maps"))
         assertTrue(state.startOverride())
         assertFalse(blocked("com.maps"))
@@ -45,7 +45,7 @@ class EmergencyRulesTest {
     }
 
     @Test fun threeTimesADayAndNotWhileAlreadyOpen() {
-        state.startFocus()
+        sealAll()
         assertTrue(state.startOverride())
         assertFalse(state.startOverride())
         assertEquals(2, Limits.get(app).emergencyUsesLeft())

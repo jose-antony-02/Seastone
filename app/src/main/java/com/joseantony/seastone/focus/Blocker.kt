@@ -55,19 +55,75 @@ object Blocker {
     }
 
     /**
-     * Whether a lock keeps [packageName] closed now: a picked app, or one that
-     * still has a limit after it was un-picked.
+     * Whether [packageName] is closed now: sealed, inside its set times, or one
+     * of the user's apps while the timer runs.
      */
     fun mustBlock(context: Context, state: FocusState, packageName: String): Boolean =
-        state.isBlockingNow() &&
-            (AppDatabase.getInstance(context).isAppBlocked(packageName) || hasLimit(context, packageName)) &&
+        (isSealed(context, packageName) || state.isBlockingNow() && isListed(context, packageName)) &&
             AppRules.decide(
                 AppSituation(
-                    alwaysOpen = isAlwaysOpen(context, packageName),
+                    alwaysOpen = isAlwaysOpen(context, packageName) || DeviceSignals.isSystemPart(packageName),
                     locked = true,
                     emergencyOpen = isOpenForEmergency(context, state, packageName)
                 )
             ) == Verdict.LOCKED
+
+    /** A seal that cannot be read counts as none: the app opens. */
+    private fun isSealed(context: Context, packageName: String): Boolean = try {
+        when (Seals.get(context).shut(packageName)?.why) {
+            null -> false
+            // Set times start by themselves, so like a limit they never cut off a call.
+            Shut.Why.SET_TIMES -> !DeviceSignals.appCallOrRinging(context)
+            else -> true
+        }
+    } catch (e: RuntimeException) {
+        Log.e("Blocker", "Could not read the seal", e)
+        false
+    }
+
+    /** One of the user's apps, which the timer closes. */
+    private fun isListed(context: Context, packageName: String): Boolean =
+        AppDatabase.getInstance(context).isAppBlocked(packageName) || hasLimit(context, packageName) ||
+            try {
+                !Seals.get(context).plan(packageName).isEmpty
+            } catch (e: RuntimeException) {
+                Log.e("Blocker", "Could not read the seal", e)
+                false
+            }
+
+    /** Something is closed because of a seal, set times or the timer. */
+    fun anythingShut(context: Context, state: FocusState): Boolean =
+        state.isLocked() || try {
+            Seals.get(context).anyShut()
+        } catch (e: RuntimeException) {
+            Log.e("Blocker", "Could not read the seals", e)
+            false
+        }
+
+    /** The user's apps: picked, limited, sealed or with set times, and installed. */
+    fun yourApps(context: Context): Set<String> {
+        fun safely(read: () -> Set<String>): Set<String> = try {
+            read()
+        } catch (e: RuntimeException) {
+            Log.e("Blocker", "Could not read the apps", e)
+            emptySet()
+        }
+        val all = AppDatabase.getInstance(context).getBlockedApps() +
+            safely { Limits.get(context).limitedApps() } + safely { Seals.get(context).apps() }
+        return all.filter { name ->
+            try {
+                context.packageManager.getApplicationInfo(name, 0)
+                true
+            } catch (e: PackageManager.NameNotFoundException) {
+                false
+            }
+        }.toSet()
+    }
+
+    /** What "Seal all" would still seal. */
+    fun leftToSeal(context: Context): Set<String> = yourApps(context)
+        .filter { canLimit(context, it) && !Seals.get(context).plan(it).sealedForGood }
+        .toSet()
 
     /** A limit that cannot be read counts as none: the app opens. */
     private fun hasLimit(context: Context, packageName: String): Boolean = try {
@@ -86,7 +142,11 @@ object Blocker {
      * aside. A fault in the limits lets the app open.
      */
     fun verdict(context: Context, state: FocusState, packageName: String): Verdict {
-        if (mustBlock(context, state, packageName)) return Verdict.LOCKED
+        if (mustBlock(context, state, packageName)) {
+            // The first time a seal closes an app, first setup is over.
+            if (isSealed(context, packageName)) Limits.get(context).finishSetup()
+            return Verdict.LOCKED
+        }
         return try {
             val limits = Limits.get(context)
             val limit = limits.limitFor(packageName) ?: return Verdict.ALLOW

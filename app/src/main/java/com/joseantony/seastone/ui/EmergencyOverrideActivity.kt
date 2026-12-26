@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.joseantony.seastone.data.AppDatabase
+import com.joseantony.seastone.focus.Blocker
 import com.joseantony.seastone.focus.FocusController
 import com.joseantony.seastone.focus.FocusState
 import com.joseantony.seastone.focus.Limits
@@ -82,7 +83,7 @@ class EmergencyOverrideActivity : AppCompatActivity() {
     private fun plan(): EmergencyPlan {
         val limits = Limits.get(this)
         val emergency = limits.emergencyApps()
-        val sealed = (database.getBlockedApps() + limits.limitedApps()) - emergency
+        val sealed = Blocker.yourApps(this) - emergency
         return EmergencyPlan(names(emergency), names(sealed), limits.emergencyUsesLeft())
     }
 

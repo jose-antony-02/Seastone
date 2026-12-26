@@ -101,7 +101,7 @@ class ScreenshotTest {
                     AppStone("a", "Instagram", "8 min", 0.75f), AppStone("b", "YouTube", "35 min", 0.3f),
                     AppStone("c", "Reddit", "Sealed", 1f, true), AppStone("d", "Games", "20 min"),
                     AppStone("e", "News", "10 min", 0.66f)
-                ), "10 PM", "10 PM to 10 AM", null, false
+                ), "10 PM to 10 AM", null, false
             ), HomeActions()
         )
     }
@@ -112,7 +112,7 @@ class ScreenshotTest {
                 listOf(
                     AppStone("a", "Gallery", "Open now"), AppStone("b", "Maps", "Open now"),
                     AppStone("c", "Reddit", "Sealed", 1f, true)
-                ), "10 PM", null, "Emergency apps are open until 4 PM", false
+                ), null, "Emergency apps are open until 4 PM", false
             ), HomeActions()
         )
     }
@@ -120,8 +120,9 @@ class ScreenshotTest {
     @Test fun allSealed() = shoot("06-seal-all-running") {
         HomeScreen(
             Home.AllSealed(
-                "10 PM", "3 h 25 min", listOf("Instagram", "YouTube", "Reddit", "Games", "News", "Chrome"),
-                false, true
+                "10 PM", "3 h 25 min",
+                listOf("Instagram", "YouTube", "Reddit", "Games", "News", "Chrome").map { it to it },
+                true, true
             ), HomeActions()
         )
     }
@@ -144,7 +145,7 @@ class ScreenshotTest {
     @Test fun settings() = shoot("settings") {
         SettingsScreen(
             SettingsState(
-                "Seal all ends at 10 PM", true, "On. Every day from 10 PM to 10 AM.", true, false, true, true,
+                "On. Every day from 10 PM to 10 AM.", true, false, true, true,
                 listOf(Permission("p", "See the open app (needed)", true)), false
             ), SettingsActions()
         )

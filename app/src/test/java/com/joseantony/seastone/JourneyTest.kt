@@ -4,6 +4,10 @@ import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
 import android.content.Context
 import android.content.Intent
 import com.joseantony.seastone.data.AppDatabase
+import com.joseantony.seastone.focus.Limits
+import com.joseantony.seastone.focus.Seals
+import com.joseantony.seastone.focus.Shut
+import com.joseantony.seastone.focus.TimeSource
 import com.joseantony.seastone.data.models.BlockedAttempt
 import com.joseantony.seastone.focus.FocusState
 import com.joseantony.seastone.service.SeastoneAccessibilityService
@@ -44,13 +48,14 @@ class JourneyTest {
 
     private fun attempts(database: AppDatabase) = database.getTotalBlockedAttempts()
 
-    @Test fun focusModeFromStartToEnd() {
+    @Test fun sealAllFromStartToEnd() {
         val database = freshDatabase()
+        install("com.bad")
         database.addBlockedApp("com.bad")
         emergencyApps("com.bad")
         state.setProtection(false)
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        main.javaClass.getDeclaredMethod("startFocusMode").apply { isAccessible = true }.invoke(main)
+        main.javaClass.getDeclaredMethod("sealAll").apply { isAccessible = true }.invoke(main)
         val service = newService()
 
         service.tryOpening("com.bad", 3)
@@ -67,8 +72,12 @@ class JourneyTest {
 
         advance(24 * 60)
         service.tryOpening("com.bad", 1)
-        assertEquals("ended", 4, attempts(database))
-        assertNull(state.focusEndsAt())
+        assertEquals("a seal has no end", 5, attempts(database))
+
+        Seals.get(app).unseal("com.bad")
+        advance(24 * 60)
+        service.tryOpening("com.bad", 1)
+        assertEquals("unsealed at midnight", 5, attempts(database))
         database.removeBlockedApp("com.bad")
         assertTrue(database.getBlockedApps().isEmpty())
     }
@@ -113,35 +122,63 @@ class JourneyTest {
         assertTrue("the next night", screenCovers(rebooted))
     }
 
-    @Test fun upgradingFromVersion11WhileLocked() {
-        val yesterday = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, -1) }
-        app.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE).edit()
-            .putBoolean(MainActivity.KEY_RESTRICTION_ACTIVE, true)
-            .putInt(MainActivity.KEY_RESTRICTION_START_DAY, yesterday.get(java.util.Calendar.DAY_OF_YEAR))
+    /** What version 1.0 had stored, with "Seal all" ending [endsIn] from now. */
+    private fun storeVersion10(endsIn: Long) {
+        fun prefs(name: String) = app.getSharedPreferences(name, Context.MODE_PRIVATE).edit()
+        // The app's clock, which in a test is not the computer's.
+        val end = TimeSource.System.now() + endsIn
+        prefs(MainActivity.PREFS_NAME)
+            .putLong("focus_end_at", end).putLong("last_lock_end_at", end)
+            .putInt("reset_hour", 22).putInt("reset_minute", 0)
+            .putBoolean("night_enabled", false).putInt("night_start_minute", 23 * 60)
             .commit()
-        app.getSharedPreferences("SeastoneDatabase", Context.MODE_PRIVATE).edit()
+        prefs("SeastoneDatabase")
             .putStringSet("blocked_apps", setOf("com.bad"))
             .putInt("total_blocked_attempts", 7)
             .putString("attempts_2026-1-5", BlockedAttempt.toJsonList(listOf(BlockedAttempt(1L, "com.bad", "Bad"))))
-            .putLong("current_session_start", 1L)
             .commit()
+        prefs("SeastoneLimits")
+            .putString("limit:com.video", "30||false")
+            .putStringSet("emergency_apps", setOf("com.maps"))
+            .putBoolean("setup_finished", true)
+            .commit()
+    }
+
+    private fun assertKept(database: AppDatabase) {
+        assertEquals(setOf("com.bad"), database.getBlockedApps())
+        assertEquals(30, Limits.get(app).limitFor("com.video")!!.minutes)
+        assertEquals(setOf("com.maps"), Limits.get(app).emergencyApps())
+        assertEquals(23 * 60, state.nightStartMinute)
+        assertEquals(1, database.getDailyStats("2026-1-5").blockedAttempts)
+    }
+
+    @Test fun updatingFromVersion10DuringSealAllSealsTheApps() {
+        storeVersion10(60 * 60_000L)
         val database = freshDatabase()
 
         ResetReceiver().onReceive(app, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
 
-        val end = state.focusEndsAt()
-        assertNotNull("still locked", end)
-        assertTrue("with an end within a day", end!! - state.now() <= 24 * 60 * 60_000L)
-        val service = newService()
-        service.tryOpening("com.bad", 2)
-        assertEquals(9, attempts(database))
-        database.removeBlockedApp("com.bad")
-        assertTrue("com.bad" in database.getBlockedApps())
-        assertEquals(1, database.getDailyStats("2026-1-5").blockedAttempts)
-
+        for (name in listOf("com.bad", "com.video")) {
+            assertEquals(Shut.Why.SEALED, Seals.get(app).shut(name)!!.why)
+            assertEquals("no undo", 0, Seals.get(app).undoSeconds(name))
+        }
+        assertKept(database)
+        // Unsealed, then the next start must not seal it again.
+        Seals.get(app).unseal("com.bad")
         advance(25 * 60)
-        service.tryOpening("com.bad", 1)
-        assertEquals(9, attempts(database))
-        assertTrue("no days of focus invented", database.getTotalFocusTimeMinutes() < 25 * 60)
+        freshDatabase()
+        assertNull(Seals.get(app).shut("com.bad"))
     }
+
+    @Test fun updatingFromVersion10AfterSealAllEndedOnlyCleansUp() {
+        storeVersion10(-60 * 60_000L)
+        val database = freshDatabase()
+
+        ResetReceiver().onReceive(app, Intent(Intent.ACTION_MY_PACKAGE_REPLACED))
+
+        assertTrue(Seals.get(app).apps().isEmpty())
+        assertFalse(app.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE).contains("focus_end_at"))
+        assertKept(database)
+    }
+
 }

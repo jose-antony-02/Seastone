@@ -20,7 +20,7 @@ object FocusController {
             AppDatabase.getInstance(context).recordNight(night)
         }
         val monitor = Intent(context, AppMonitorService::class.java)
-        if (!state.isLocked()) {
+        if (!Blocker.anythingShut(context, state)) {
             context.stopService(monitor)
         } else if (AppMonitorService.hasUsageAccess(context)) {
             // Without usage access the service can do nothing but flash a notification.
@@ -32,5 +32,14 @@ object FocusController {
             }
         }
         SeastoneWidget.refresh(context)
+    }
+
+    /** The one way the screens change a seal, so that alarms and widget follow. */
+    fun change(context: Context, action: (Seals) -> Unit) {
+        val state = FocusState.get(context)
+        // Note how the clock stands before there is anything to win by moving it.
+        state.noteClock()
+        action(Seals.get(context))
+        refresh(context, state)
     }
 }

@@ -75,20 +75,23 @@ sealed interface Home {
     data class AllSealed(
         val until: String,
         val toGo: String,
-        val apps: List<String>,
+        /** Package and name of each of the user's apps. */
+        val apps: List<Pair<String, String>>,
         val timer: Boolean,
         val emergency: Boolean
     ) : Home
 
     data class Stones(
         val apps: List<AppStone>,
-        /** When Seal all would end. */
-        val sealAllUntil: String,
         /** "10 PM to 10 AM", or null when Night seal is off. */
         val night: String?,
         /** Set while the Emergency apps are open. */
         val notice: String?,
-        val emergency: Boolean
+        val emergency: Boolean,
+        /** Something is left for Seal all to seal. */
+        val canSealAll: Boolean = true,
+        /** Seconds for which the last Seal all can be undone. */
+        val undoSeconds: Int = 0
     ) : Home
 }
 
@@ -98,6 +101,7 @@ class HomeActions(
     val sealAll: () -> Unit = {},
     val holdHint: () -> Unit = {},
     val timer: () -> Unit = {},
+    val undo: () -> Unit = {},
     val week: () -> Unit = {},
     val settings: () -> Unit = {},
     val emergency: () -> Unit = {},
@@ -192,9 +196,14 @@ private fun StonesScreen(home: Home.Stones, actions: HomeActions) = Screen {
     home.notice?.let { Label(it, body(17, weight = FontWeight.Bold), Modifier.padding(top = 8.dp)) }
     Spacer(Modifier.height(24.dp))
     if (largeText()) AppList(home, actions) else AppWall(home, actions)
-    if (home.notice == null) {
+    if (home.undoSeconds > 0) {
+        BigButton(
+            "Undo (${home.undoSeconds} seconds left)", Sea.Lime, Sea.Dark, actions.undo,
+            Modifier.padding(top = 20.dp).testTag("btnUndoAll")
+        )
+    } else if (home.notice == null && home.canSealAll) {
         Label(
-            "Hold the green stone to seal every app until ${home.sealAllUntil}.", body(16),
+            "Hold the green stone to seal every app until you unseal it.", body(16),
             Modifier.fillMaxWidth().padding(top = 20.dp, start = 16.dp, end = 16.dp), TextAlign.Center
         )
     }
@@ -224,7 +233,11 @@ private fun AppWall(home: Home.Stones, actions: HomeActions) = Wall { radius ->
     Honeycomb(rowsFor(cells.size + 1), radius) {
         cells.take(middle).forEach { Cell(it, radius, actions) }
         val open = home.notice == null
-        if (open) {
+        if (open && !home.canSealAll) {
+            HexStone(radius, Sea.DarkStone) {
+                Label("ALL\nSEALED", display(28, Sea.Stone), align = TextAlign.Center)
+            }
+        } else if (open) {
             HexStone(radius, Sea.Lime, Modifier.sealStone(HexShape, actions)) {
                 Label("SEAL\nALL", display(34, Sea.Dark), align = TextAlign.Center)
             }
@@ -275,7 +288,7 @@ private fun Cell(app: AppStone?, radius: Dp, actions: HomeActions) {
 /** With very large text, a plain list: names do not fit in stones. */
 @Composable
 private fun AppList(home: Home.Stones, actions: HomeActions) {
-    if (home.notice == null) {
+    if (home.notice == null && home.canSealAll) {
         BigButton("Seal all (hold)", Sea.Lime, Sea.Dark, {}, Modifier.sealStone(androidx.compose.ui.graphics.RectangleShape, actions))
         Spacer(Modifier.height(12.dp))
     }
@@ -339,14 +352,16 @@ private fun AllSealedScreen(home: Home.AllSealed, actions: HomeActions) = Screen
     Label("UNTIL ${home.until.uppercase()}", display(64, Sea.Lime), Modifier.testTag("tvSealedUntil"))
     Spacer(Modifier.height(32.dp))
     if (largeText()) {
-        home.apps.forEach { Label(it, body(18, Sea.Stone, FontWeight.Bold)) }
+        home.apps.forEach { (packageName, name) ->
+            Link(name, { actions.openApp(packageName) }, Modifier.testTag("stone:$packageName"), Sea.Stone)
+        }
     } else {
         Wall { radius ->
             val middle = minOf(3, home.apps.size)
             Honeycomb(rowsFor(home.apps.size + 1), radius) {
-                home.apps.take(middle).forEach { SealedStone(it, radius) }
+                home.apps.take(middle).forEach { SealedStone(it, radius, actions) }
                 HexStone(radius, Sea.Lime) { Lock() }
-                home.apps.drop(middle).forEach { SealedStone(it, radius) }
+                home.apps.drop(middle).forEach { SealedStone(it, radius, actions) }
             }
         }
     }
@@ -366,9 +381,13 @@ private fun AllSealedScreen(home: Home.AllSealed, actions: HomeActions) = Screen
 }
 
 @Composable
-private fun SealedStone(name: String, radius: Dp) = HexStone(radius, Sea.DarkStone) {
+private fun SealedStone(app: Pair<String, String>, radius: Dp, actions: HomeActions) = HexStone(
+    radius, Sea.DarkStone,
+    Modifier.testTag("stone:${app.first}").clip(HexShape)
+        .clickable(onClickLabel = "Open its page", role = Role.Button) { actions.openApp(app.first) }
+) {
     BasicText(
-        name, Modifier.padding(horizontal = 8.dp),
+        app.second, Modifier.padding(horizontal = 8.dp),
         body(16, Sea.Stone, FontWeight.Bold).copy(textAlign = TextAlign.Center),
         maxLines = 2, overflow = TextOverflow.Ellipsis
     )

@@ -30,6 +30,7 @@ import com.joseantony.seastone.focus.NightGuard
 import com.joseantony.seastone.focus.NightRules
 import com.joseantony.seastone.focus.NightScreens
 import com.joseantony.seastone.focus.ScreenInfo
+import com.joseantony.seastone.focus.Seals
 import com.joseantony.seastone.focus.TamperRules
 import com.joseantony.seastone.focus.UsageHistory
 import com.joseantony.seastone.focus.Verdict
@@ -122,7 +123,9 @@ class SeastoneAccessibilityService : AccessibilityService() {
         val now = SystemClock.elapsedRealtime()
         val needed = isAnythingBlocking() || safely(false) {
             limits.timing != null ||
-                (limits.limitedApps().isNotEmpty() && now - lastLookAt >= IDLE_LOOK_MILLIS)
+                (now - lastLookAt >= IDLE_LOOK_MILLIS &&
+                    // Set times can start while their app is already in front.
+                    (limits.limitedApps().isNotEmpty() || Seals.get(this).apps().isNotEmpty()))
         }
         if (needed) lastLookAt = now
         return needed
@@ -174,7 +177,7 @@ class SeastoneAccessibilityService : AccessibilityService() {
         val state = FocusState.get(this)
         // A limited clock app must also be recognised while its alarm rings.
         if (!state.nightEnabled && state.nightEndsAt() == null && !state.isBlockingNow() &&
-            safely(true) { limits.limitedApps().isEmpty() }
+            safely(true) { limits.limitedApps().isEmpty() && Seals.get(this).apps().isEmpty() }
         ) return
         NightGuard.shared.failOpen(SystemClock.elapsedRealtime(), ::logFailure) {
             DeviceSignals.alarmRinging(this)
@@ -183,7 +186,7 @@ class SeastoneAccessibilityService : AccessibilityService() {
 
     private fun isAnythingBlocking(): Boolean {
         val state = FocusState.get(this)
-        return state.isBlockingNow() || state.isNightBlockingNow() || state.isProtectingNow()
+        return Blocker.anythingShut(this, state) || state.isNightBlockingNow() || state.isProtectingNow()
     }
 
     override fun onServiceConnected() {

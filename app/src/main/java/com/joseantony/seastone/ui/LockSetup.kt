@@ -67,8 +67,10 @@ class LockSetup(private val activity: AppCompatActivity) {
                 "Home if you open the pages that switch it off: its accessibility and device " +
                 "admin pages, its app info page and its uninstall screen. The rest of Settings " +
                 "keeps working.\n\nIt may not recognise these pages on every phone or " +
-                "language, and it cannot stop safe mode. It ends when the seal ends, and " +
-                "you cannot turn it off before then."
+                "language, and it cannot stop safe mode. It ends when nothing is sealed, " +
+                "and you cannot turn it off before then.\n\nA sealed app has no end time. " +
+                "While one is sealed, Seastone cannot be removed until you unseal it and " +
+                "midnight has passed."
 
         fun notificationsGranted(context: Context): Boolean =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||

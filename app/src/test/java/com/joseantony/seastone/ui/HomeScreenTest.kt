@@ -29,7 +29,7 @@ class HomeScreenTest {
     )
 
     private fun show() {
-        val home = Home.Stones(listOf(AppStone("a", "A", "8 min")), "10 PM", null, null, true)
+        val home = Home.Stones(listOf(AppStone("a", "A", "8 min")), null, null, true)
         Robolectric.buildActivity(MainActivity::class.java).setup().visible().get()
             .setContent { HomeScreen(home, actions) }
         compose.waitForIdle()
@@ -44,7 +44,7 @@ class HomeScreenTest {
     @Test fun appsCanStillBeAddedWhileSealed() {
         Robolectric.buildActivity(MainActivity::class.java).setup().visible().get().setContent {
             HomeScreen(
-                Home.AllSealed("10 PM", "1 h", listOf("A"), false, true),
+                Home.AllSealed("10 PM", "1 h", listOf("a" to "A"), true, true),
                 HomeActions(addApp = { done += "add" })
             )
         }

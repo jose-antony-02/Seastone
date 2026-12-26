@@ -41,6 +41,7 @@ class BlockingTest {
     @Before fun setUp() {
         AppDatabase::class.java.getDeclaredField("instance").apply { isAccessible = true; set(null, null) }
         database = AppDatabase.getInstance(context)
+        install(BAD)
         database.addBlockedApp(BAD)
         com.joseantony.seastone.focus.FocusState.get(context).setProtection(false)
         service = Robolectric.buildService(SeastoneAccessibilityService::class.java).create().get()
@@ -68,14 +69,11 @@ class BlockingTest {
     private fun call(target: Any, method: String) =
         target.javaClass.getDeclaredMethod(method).apply { isAccessible = true }.invoke(target)
 
-    private fun startFocus(resetHour: Int = 0, resetMinute: Int = 0) {
-        prefs.edit().putInt(MainActivity.KEY_RESET_HOUR, resetHour)
-            .putInt(MainActivity.KEY_RESET_MINUTE, resetMinute).commit()
-        call(Robolectric.buildActivity(MainActivity::class.java).setup().get(), "startFocusMode")
-    }
+    private fun sealAllOnHome() =
+        call(Robolectric.buildActivity(MainActivity::class.java).setup().get(), "sealAll")
 
     @Test fun everyOpeningIsBlocked() {
-        startFocus()
+        sealAllOnHome()
         repeat(3) {
             open(BAD)
             open(LAUNCHER)
@@ -88,21 +86,18 @@ class BlockingTest {
     }
 
     @Test fun oneOpeningWithSeveralWindowsIsCountedOnce() {
-        startFocus()
+        sealAllOnHome()
         repeat(4) { open(BAD) }
         assertEquals(1, attempts)
     }
 
-    @Test fun focusStartedBeforeTheResetTimeBlocksAtOnce() {
-        startFocus(23, 59)
+    @Test fun aSealedAppIsBlockedAtOnceAndADayLater() {
+        sealAllOnHome()
         open(BAD)
-        assertEquals(1, attempts)
-    }
-
-    @Test fun startingFocusSchedulesItsEnd() {
-        startFocus()
-        val alarms = context.getSystemService(AlarmManager::class.java)
-        assertFalse(shadowOf(alarms).scheduledAlarms.isEmpty())
+        advanceMinutes(25 * 60)
+        open(LAUNCHER)
+        open(BAD)
+        assertEquals(2, attempts)
     }
 
     @Test fun timedSessionBlocksUntilItsEnd() {
@@ -119,7 +114,7 @@ class BlockingTest {
 
     @Test fun emergencyOverridePausesThenBlockingResumes() {
         emergencyApps(BAD)
-        startFocus()
+        sealAllOnHome()
         val application = shadowOf(RuntimeEnvironment.getApplication())
         while (application.nextStoppedService != null) Unit
         call(Robolectric.buildActivity(EmergencyOverrideActivity::class.java).setup().get(), "performEmergencyOverride")
@@ -134,7 +129,7 @@ class BlockingTest {
     }
 
     @Test fun rebootKeepsTheLock() {
-        startFocus()
+        sealAllOnHome()
         ResetReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
         open(BAD)
         assertEquals(1, attempts)

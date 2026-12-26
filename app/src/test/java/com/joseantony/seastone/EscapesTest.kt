@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsOn
 import android.widget.FrameLayout
 import android.widget.TextView
 import com.joseantony.seastone.data.AppDatabase
+import com.joseantony.seastone.focus.Seals
 import com.joseantony.seastone.focus.FocusState
 import com.joseantony.seastone.focus.ScreenInfo
 import com.joseantony.seastone.service.SeastoneAccessibilityService
@@ -40,24 +41,39 @@ class EscapesTest {
         state.setProtection(false)
     }
 
-    private fun tapWidget() =
-        SeastoneWidget().onReceive(app, Intent(app, SeastoneWidget::class.java).setAction(SeastoneWidget.ACTION_START_FOCUS))
-
-    @Test fun widgetStartsFocusButNeverStopsIt() {
-        grantRequiredPermissions()
-        tapWidget()
-        val end = state.focusEndsAt()
-        assertTrue(end != null)
-        tapWidget()
-        assertEquals(end, state.focusEndsAt())
-        // The action the old widget used to stop with does nothing.
-        SeastoneWidget().onReceive(app, Intent(app, SeastoneWidget::class.java).setAction("com.joseantony.seastone.TOGGLE_FOCUS"))
-        assertEquals(end, state.focusEndsAt())
+    private fun widget(): android.view.View {
+        val manager = android.appwidget.AppWidgetManager.getInstance(app)
+        val id = shadowOf(manager).createWidget(SeastoneWidget::class.java, R.layout.widget_focus)
+        SeastoneWidget.refresh(app)
+        return shadowOf(manager).getViewFor(id)
     }
 
-    @Test fun widgetWillNotStartWithoutPermissions() {
-        tapWidget()
-        assertNull(state.focusEndsAt())
+    private fun button(view: android.view.View) = view.findViewById<TextView>(R.id.widgetButton)
+
+    @Test fun theWidgetOnlyAsksToSealEverything() {
+        install("com.bad")
+        grantRequiredPermissions()
+        val view = widget()
+        assertEquals("Seal all", button(view).text.toString())
+        button(view).performClick()
+        val started = shadowOf(app).nextStartedActivity
+        assertEquals(MainActivity::class.java.name, started.component!!.className)
+        assertTrue(started.getBooleanExtra(MainActivity.EXTRA_SEAL_ALL, false))
+        assertNull("nothing is sealed before the confirmation", Seals.get(app).shut("com.bad"))
+    }
+
+    @Test fun theWidgetNeverUnseals() {
+        install("com.bad")
+        grantRequiredPermissions()
+        sealAll()
+        val view = widget()
+        assertEquals("1 app sealed", view.findViewById<TextView>(R.id.widgetStatus).text.toString())
+        assertEquals("Open Seastone", button(view).text.toString())
+    }
+
+    @Test fun theWidgetWillNotSealWithoutPermissions() {
+        install("com.bad")
+        assertEquals("Open Seastone", button(widget()).text.toString())
     }
 
     @Test fun widgetShowsTheLocksThatAreOn() {
@@ -82,8 +98,8 @@ class EscapesTest {
         assertTrue("com.worse" in database.getBlockedApps())
     }
 
-    @Test fun appsCannotBeRemovedDuringFocusOrItsEmergencyPause() {
-        state.startFocus()
+    @Test fun sealedAppsCannotBeRemovedEvenDuringAnEmergency() {
+        sealAll()
         assertAppsOnlyGrow()
         state.startOverride()
         assertAppsOnlyGrow()
@@ -112,7 +128,7 @@ class EscapesTest {
             compose.onAllNodesWithTag("app:com.bad").fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithTag("app:com.bad").assertIsOn()
-        state.startFocus() // after the screen was opened
+        sealAll() // after the screen was opened
         compose.tap("app:com.bad")
         assertTrue("com.bad" in database.getBlockedApps())
         compose.onNodeWithTag("app:com.bad").assertIsOn()
@@ -136,7 +152,7 @@ class EscapesTest {
 
     @Test fun protectionSendsHomeFromOurOwnPagesEvenDuringAnOverride() {
         state.setProtection(true)
-        state.startFocus()
+        sealAll()
         state.startOverride()
         val service = serviceShowing("Seastone", ourPage)
         service.open("com.android.settings", "com.android.settings.SubSettings")
@@ -145,7 +161,7 @@ class EscapesTest {
 
     @Test fun otherSettingsPagesStayUsable() {
         state.setProtection(true)
-        state.startFocus()
+        sealAll()
         val service = serviceShowing("Accessibility", "TalkBack", "Seastone")
         service.open("com.android.settings")
         assertTrue(shadowOf(service).globalActionsPerformed.isEmpty())
@@ -156,7 +172,7 @@ class EscapesTest {
         state.setProtection(true)
         service.open("com.android.settings")
         state.setProtection(false)
-        state.startFocus()
+        sealAll()
         service.open("com.android.settings")
         assertTrue(shadowOf(service).globalActionsPerformed.isEmpty())
     }
