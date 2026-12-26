@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.os.Looper
-import android.view.View
 import android.view.accessibility.AccessibilityEvent
 import com.joseantony.seastone.data.AppDatabase
 import com.joseantony.seastone.focus.FocusState
@@ -32,6 +31,8 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class NightLockTest {
+    @get:org.junit.Rule val compose = androidx.compose.ui.test.junit4.createEmptyComposeRule()
+
     private val context: Context get() = RuntimeEnvironment.getApplication()
     private val application get() = shadowOf(RuntimeEnvironment.getApplication())
     private lateinit var controller: ServiceController<SeastoneAccessibilityService>
@@ -146,10 +147,10 @@ class NightLockTest {
     }
 
     @Test fun theScreenOffersCallingAndEmergencyAccess() {
-        val screen = Robolectric.buildActivity(NightLockActivity::class.java).setup().get()
-        screen.findViewById<View>(R.id.btnNightCall).performClick()
+        Robolectric.buildActivity(NightLockActivity::class.java).setup()
+        compose.tap("btnNightCall")
         assertEquals(Intent.ACTION_DIAL, application.nextStartedActivity.action)
-        screen.findViewById<View>(R.id.btnNightEmergency).performClick()
+        compose.tap("btnNightEmergency")
         assertEquals(EmergencyOverrideActivity::class.java.name, startedScreen())
     }
 
