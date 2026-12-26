@@ -218,7 +218,7 @@ class ScreenshotTest {
         )
     }
 
-    @Test fun night() = shoot("11-night-seal") { NightScreen("10 AM", "8 h 40 min to go", {}, {}, {}) }
+    @Test fun night() = shoot("11-night-seal") { NightScreen("12:15\u00a0AM", "8 h 40 min to go", {}, {}, {}) }
 
     @Test fun emergencyWait() = shoot("09-emergency-wait") {
         EmergencyScreen(
