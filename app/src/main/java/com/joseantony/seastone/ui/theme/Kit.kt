@@ -115,7 +115,8 @@ fun HexStone(
             .drawBehind {
                 drawPath(hexPath(size), fill)
                 outline?.let { drawPath(hexPath(size, 1.dp.toPx()), it, style = Stroke(2.dp.toPx())) }
-                if (edge > 0f) {
+                // Less than this is only a stray mark.
+                if (edge >= 0.03f) {
                     val inset = size.height / 2 * 6 / 66
                     drawPart(hexPath(size, inset), edge, edgeColor, size.height / 2 * 9 / 66)
                 }
