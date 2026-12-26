@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import com.joseantony.seastone.AppMonitorService
 import com.joseantony.seastone.data.AppDatabase
 import com.joseantony.seastone.focus.DeviceSignals
-import com.joseantony.seastone.focus.FocusController
 import com.joseantony.seastone.focus.FocusState
 import com.joseantony.seastone.service.SeastoneAccessibilityService
 import com.joseantony.seastone.ui.theme.BackLink
@@ -43,10 +42,8 @@ import com.joseantony.seastone.ui.theme.body
 data class Permission(val tag: String, val name: String, val allowed: Boolean)
 
 data class SettingsState(
+    /** "On. 10 PM to 10 AM" or "Off". */
     val night: String,
-    val nightOn: Boolean,
-    /** Night seal is running, so nothing about it can change. */
-    val nightFixed: Boolean,
     val protect: Boolean,
     val canChangeProtect: Boolean,
     val permissions: List<Permission>,
@@ -55,9 +52,7 @@ data class SettingsState(
 
 class SettingsActions(
     val emergencyApps: () -> Unit = {},
-    val nightToggle: () -> Unit = {},
-    val nightTimes: () -> Unit = {},
-    val nightTest: () -> Unit = {},
+    val night: () -> Unit = {},
     val protect: (Boolean) -> Unit = {},
     val permission: (String) -> Unit = {},
     val help: () -> Unit = {},
@@ -67,21 +62,13 @@ class SettingsActions(
 
 class SettingsActivity : AppCompatActivity() {
 
-    private val lockSetup = LockSetup(this)
-    private val controls = ScheduleControls(this, lockSetup) {
-        FocusController.refresh(this)
-        render()
-    }
-
     private var shown by mutableStateOf<SettingsState?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val actions = SettingsActions(
             emergencyApps = { startActivity(Intent(this, EmergencyAppsActivity::class.java)) },
-            nightToggle = { controls.toggleNightLock() },
-            nightTimes = { controls.pickNightTimes() },
-            nightTest = { controls.testNightLock() },
+            night = { startActivity(Intent(this, NightSealActivity::class.java)) },
             protect = { checked ->
                 if (!FocusState.get(this).setProtection(checked)) {
                     Toast.makeText(this, "Protection stays on while something is sealed", Toast.LENGTH_LONG).show()
@@ -123,16 +110,19 @@ class SettingsActivity : AppCompatActivity() {
     private fun render() {
         val state = FocusState.get(this)
         shown = SettingsState(
-            night = controls.nightStatus(),
-            nightOn = state.nightEnabled,
-            nightFixed = state.nightEndsAt() != null,
+            night = if (state.nightEnabled) {
+                "On. ${Times.minuteOfDay(this, state.nightStartMinute)} to " +
+                    Times.minuteOfDay(this, state.nightEndMinute)
+            } else {
+                "Off"
+            },
             protect = state.protectionEnabled,
             canChangeProtect = !state.isProtectingNow(),
             permissions = listOf(
                 Permission("permAccessibility", "See the open app (needed)", SeastoneAccessibilityService.isEnabled(this)),
                 Permission("permAdmin", "Lock the screen (needed)", DeviceSignals.isAdmin(this)),
                 Permission("permNotifications", "Reminders", LockSetup.notificationsGranted(this)),
-                Permission("permUsage", "Usage access (your week)", AppMonitorService.hasUsageAccess(this))
+                Permission("permUsage", "Usage access (your time)", AppMonitorService.hasUsageAccess(this))
             ),
             // Debug information is for development builds only.
             debug = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -172,14 +162,15 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) = Screen {
     BackLink("Home", actions.back)
     Headline("Settings", 56, modifier = Modifier.padding(top = 8.dp))
 
-    Section("Night seal")
-    Label(state.night, body(17), Modifier.padding(bottom = 12.dp).testTag("tvSettingsNight"))
-    Choice(
-        if (state.nightOn) "Turn Night seal off" else "Turn Night seal on", actions.nightToggle,
-        "btnNightToggle", !state.nightFixed
-    )
-    Choice("Change the times", actions.nightTimes, "btnNightTimes", !state.nightFixed)
-    Choice("Try it for 5 minutes", actions.nightTest, "btnNightTest", !state.nightFixed)
+    Spacer(Modifier.height(20.dp))
+    Card(
+        Modifier.clickable(onClickLabel = "Change", role = Role.Button, onClick = actions.night).testTag("btnNightSeal")
+    ) {
+        Column(Modifier.weight(1f)) {
+            Label("Night seal", body(18, weight = FontWeight.Bold))
+            Label(state.night, body(15), Modifier.testTag("tvSettingsNight"))
+        }
+    }
 
     Section("Emergency")
     Choice("Emergency apps", actions.emergencyApps, "btnEmergencyApps")

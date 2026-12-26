@@ -6,6 +6,9 @@ import com.joseantony.seastone.ui.AppPage
 import com.joseantony.seastone.ui.AppScreen
 import com.joseantony.seastone.ui.SetTimesScreen
 import com.joseantony.seastone.ui.TimesForm
+import com.joseantony.seastone.ui.NightActions
+import com.joseantony.seastone.ui.NightSealScreen
+import com.joseantony.seastone.ui.NightState
 import com.joseantony.seastone.ui.Permission
 import com.joseantony.seastone.ui.SettingsActions
 import com.joseantony.seastone.ui.SettingsState
@@ -118,6 +121,10 @@ class ScreenshotTest {
         SetTimesScreen("Instagram", TimesForm(), {}, {}, {}, {}, {})
     }
 
+    @Test fun nightSeal() = shoot("18-night-seal") {
+        NightSealScreen(NightState(true, "Starts tonight at 10 PM", 22 * 60, 10 * 60, false), NightActions())
+    }
+
     @Test fun emergencyApps() = shoot("10-emergency-apps") {
         EmergencyAppsScreen(
             listOf(
@@ -182,7 +189,7 @@ class ScreenshotTest {
     @Test fun settings() = shoot("settings") {
         SettingsScreen(
             SettingsState(
-                "On. Every day from 10 PM to 10 AM.", true, false, true, true,
+                "On. 10 PM to 10 AM", true, true,
                 listOf(Permission("p", "See the open app (needed)", true)), false
             ), SettingsActions()
         )

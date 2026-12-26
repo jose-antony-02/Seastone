@@ -20,11 +20,11 @@ class ScheduleControls(
 
     fun nightStatus(): String {
         val end = state.nightEndsAt()
-        val window = "${minuteText(state.nightStartMinute)} to ${minuteText(state.nightEndMinute)}"
+        val start = state.nextNightStart()
         return when {
             end != null -> "Sealed until ${Times.clock(activity, end)}"
-            state.nightEnabled -> "On. Every day from $window."
-            else -> "Off. Set to $window."
+            start != null -> NightSealActivity.startsAt(Times.clock(activity, start), start, state.now())
+            else -> "Your phone does not sleep by itself"
         }
     }
 
@@ -65,17 +65,18 @@ class ScheduleControls(
         }
     }
 
-    fun pickNightTimes() {
-        val state = state
-        pickMinute("Night seal starts at", state.nightStartMinute) { start ->
-            pickMinute("Night seal ends at", state.nightEndMinute) { end -> saveNightTimes(start, end) }
-        }
+    fun pickSleep() = pickMinute("Night seal starts at", state.nightStartMinute) {
+        saveNightTimes(it, state.nightEndMinute)
+    }
+
+    fun pickWake() = pickMinute("Night seal ends at", state.nightEndMinute) {
+        saveNightTimes(state.nightStartMinute, it)
     }
 
     private fun saveNightTimes(start: Int, end: Int) {
         val state = state
         if (start == end) {
-            toast("Start and end must be different")
+            toast("Sleep and wake must be different")
             return
         }
         val save = {

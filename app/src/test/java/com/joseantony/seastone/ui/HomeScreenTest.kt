@@ -25,7 +25,7 @@ class HomeScreenTest {
     private val done = mutableListOf<String>()
     private val actions = HomeActions(
         openApp = { done += "app $it" }, sealAll = { done += "seal" }, holdHint = { done += "hint" },
-        week = { done += "week" }, settings = { done += "settings" }, emergency = { done += "emergency" }
+        week = { done += "week" }, night = { done += "night" }, settings = { done += "settings" }, emergency = { done += "emergency" }
     )
 
     private fun show() {
@@ -37,8 +37,8 @@ class HomeScreenTest {
 
     @Test fun weekSettingsEmergencyAndAnAppAreReachable() {
         show()
-        listOf("linkWeek", "linkSettings", "btnEmergency", "stone:a").forEach { compose.tap(it) }
-        assertEquals(listOf("week", "settings", "emergency", "app a"), done)
+        listOf("linkWeek", "linkSettings", "btnEmergency", "stone:a", "btnNightBanner").forEach { compose.tap(it) }
+        assertEquals(listOf("week", "settings", "emergency", "app a", "night"), done)
     }
 
     @Test fun appsCanStillBeAddedWhileSealed() {

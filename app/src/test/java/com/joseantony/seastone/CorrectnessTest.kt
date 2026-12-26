@@ -161,9 +161,10 @@ class CorrectnessTest {
 
     @Test fun theSettingsScreenShowsTheScheduleAndProtection() {
         state.setProtection(true)
+        state.setNightEnabled(true)
         state.startSession(10)
         Robolectric.buildActivity(com.joseantony.seastone.ui.SettingsActivity::class.java).setup()
         compose.onNodeWithTag("switchProtection").assertIsOn().assertIsNotEnabled()
-        compose.onNodeWithTag("tvSettingsNight").assertTextContains("10\u00a0PM", substring = true)
+        compose.onNodeWithTag("tvSettingsNight", useUnmergedTree = true).assertTextContains("10\u00a0PM", substring = true)
     }
 }

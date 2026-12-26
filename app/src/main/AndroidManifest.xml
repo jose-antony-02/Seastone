@@ -94,6 +94,11 @@
             android:parentActivityName=".ui.AppActivity" />
 
         <activity
+            android:name=".ui.NightSealActivity"
+            android:label="Night seal"
+            android:parentActivityName=".MainActivity" />
+
+        <activity
             android:name=".ui.EmergencyAppsActivity"
             android:label="Emergency apps"
             android:parentActivityName=".ui.SettingsActivity" />

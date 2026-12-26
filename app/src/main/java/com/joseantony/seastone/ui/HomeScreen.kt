@@ -102,6 +102,7 @@ class HomeActions(
     val holdHint: () -> Unit = {},
     val timer: () -> Unit = {},
     val undo: () -> Unit = {},
+    val night: () -> Unit = {},
     val week: () -> Unit = {},
     val settings: () -> Unit = {},
     val emergency: () -> Unit = {},
@@ -214,7 +215,7 @@ private fun StonesScreen(home: Home.Stones, actions: HomeActions) = Screen {
         if (home.emergency) Link("Emergency", actions.emergency, Modifier.testTag("btnEmergency"))
     }
     Spacer(Modifier.height(8.dp))
-    NightBanner(home.night, actions.settings)
+    NightBanner(home.night, actions.night)
 }
 
 @OptIn(ExperimentalFoundationApi::class)

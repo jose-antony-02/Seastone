@@ -34,6 +34,7 @@ import com.joseantony.seastone.ui.Home
 import com.joseantony.seastone.ui.HomeActions
 import com.joseantony.seastone.ui.HomeScreen
 import com.joseantony.seastone.ui.LockSetup
+import com.joseantony.seastone.ui.NightSealActivity
 import com.joseantony.seastone.ui.Permissions
 import com.joseantony.seastone.ui.SessionActivity
 import com.joseantony.seastone.ui.SettingsActivity
@@ -82,6 +83,7 @@ class MainActivity : AppCompatActivity() {
             timer = { open(SessionActivity::class.java) },
             week = { open(StatsActivity::class.java) },
             settings = { open(SettingsActivity::class.java) },
+            night = { open(NightSealActivity::class.java) },
             emergency = { open(EmergencyOverrideActivity::class.java) },
             doStep = { step ->
                 when (step) {
