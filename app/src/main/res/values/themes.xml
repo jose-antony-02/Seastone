@@ -1,32 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Seastone" parent="Theme.Material3.Light.NoActionBar">
-        <item name="colorPrimary">@color/primary</item>
-        <item name="colorPrimaryDark">@color/primary_dark</item>
-        <item name="colorAccent">@color/accent</item>
-        <item name="android:windowBackground">@color/white</item>
-        <item name="android:statusBarColor">@color/primary_dark</item>
+    <!-- Screens are drawn by Compose; these colour what shows first, and the dialogs. -->
+    <style name="Theme.Seastone" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/stone_dark</item>
+        <item name="colorAccent">@color/stone_dark</item>
+        <item name="android:windowBackground">@color/stone</item>
+        <item name="android:statusBarColor">@color/stone</item>
+        <item name="android:navigationBarColor">@color/stone</item>
     </style>
 
-    <style name="Theme.Seastone.NoActionBar" parent="Theme.Material3.Light.NoActionBar">
-        <item name="colorPrimary">@color/primary</item>
-        <item name="colorPrimaryDark">@color/primary_dark</item>
-        <item name="colorAccent">@color/accent</item>
-        <item name="android:windowBackground">@color/block_screen_background</item>
-        <item name="android:statusBarColor">@color/block_screen_background</item>
-        <item name="android:navigationBarColor">@color/block_screen_background</item>
+    <style name="Theme.Seastone.Dark">
+        <item name="android:windowBackground">@color/stone_dark</item>
+        <item name="android:statusBarColor">@color/stone_dark</item>
+        <item name="android:navigationBarColor">@color/stone_dark</item>
     </style>
 
-    <style name="SettingsLabel">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">24dp</item>
-        <item name="android:textSize">16sp</item>
-        <item name="android:textColor">@color/text_primary</item>
-    </style>
-
-    <style name="SettingsButton">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
+    <style name="Theme.Seastone.Night">
+        <item name="android:windowBackground">@color/stone_night</item>
+        <item name="android:statusBarColor">@color/stone_night</item>
+        <item name="android:navigationBarColor">@color/stone_night</item>
     </style>
 </resources>

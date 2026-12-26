@@ -44,33 +44,33 @@
 
         <activity
             android:name=".BlockActivity"
+            android:theme="@style/Theme.Seastone.Dark"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
             android:screenOrientation="portrait"
-            android:taskAffinity=""
-            android:theme="@style/Theme.Seastone.NoActionBar" />
+            android:taskAffinity="" />
 
         <activity
             android:name=".ui.PauseActivity"
+            android:theme="@style/Theme.Seastone.Dark"
             android:excludeFromRecents="true"
             android:exported="false"
             android:screenOrientation="portrait"
-            android:taskAffinity=""
-            android:theme="@style/Theme.Seastone.NoActionBar" />
+            android:taskAffinity="" />
 
         <activity
             android:name=".NightLockActivity"
+            android:theme="@style/Theme.Seastone.Night"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
             android:screenOrientation="portrait"
-            android:taskAffinity=""
-            android:theme="@style/Theme.Seastone.NoActionBar" />
+            android:taskAffinity="" />
 
         <activity
             android:name=".ui.AppSelectionActivity"
-            android:label="Select Apps"
+            android:label="Pick apps"
             android:parentActivityName=".MainActivity" />
 
         <activity
@@ -90,19 +90,19 @@
 
         <activity
             android:name=".ui.StatsActivity"
-            android:label="Statistics"
+            android:label="Your week"
             android:parentActivityName=".MainActivity" />
 
         <activity
             android:name=".ui.SessionActivity"
-            android:label="Focus Session"
+            android:label="Seal for a short time"
             android:parentActivityName=".MainActivity" />
 
         <activity
             android:name=".ui.EmergencyOverrideActivity"
+            android:theme="@style/Theme.Seastone.Dark"
             android:excludeFromRecents="true"
-            android:exported="false"
-            android:theme="@style/Theme.Seastone.NoActionBar" />
+            android:exported="false" />
 
         <receiver
             android:name=".AdminReceiver"
@@ -151,7 +151,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="App monitoring for focus mode enforcement" />
+                android:value="Watching which app is open, to keep sealed apps shut" />
         </service>
 
         <!-- Accessibility Service for reliable app detection -->
