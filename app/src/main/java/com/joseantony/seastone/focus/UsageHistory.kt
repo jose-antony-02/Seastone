@@ -12,13 +12,17 @@ import com.joseantony.seastone.AppMonitorService
 object UsageHistory {
     private const val DAY = 24 * 60 * 60_000L
 
-    /** Average minutes a day over the last 7 days, or null when unknown. */
-    fun averageMinutes(context: Context, packageName: String): Long? {
+    /** Average minutes a day over the last 7 days for every app, or null when unknown. */
+    fun averages(context: Context): Map<String, Long>? {
         if (!AppMonitorService.hasUsageAccess(context)) return null
         val now = System.currentTimeMillis()
-        val total = manager(context).queryAndAggregateUsageStats(now - 7 * DAY, now)
-        return (total[packageName]?.totalTimeInForeground ?: 0L) / 7 / 60_000
+        return manager(context).queryAndAggregateUsageStats(now - 7 * DAY, now)
+            .mapValues { it.value.totalTimeInForeground / 7 / 60_000 }
     }
+
+    /** Average minutes a day over the last 7 days, or null when unknown. */
+    fun averageMinutes(context: Context, packageName: String): Long? =
+        averages(context)?.let { it[packageName] ?: 0L }
 
     /**
      * Time each of [apps] was in front between [from] and [to], from a list of

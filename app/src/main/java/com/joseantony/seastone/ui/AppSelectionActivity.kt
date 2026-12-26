@@ -7,120 +7,105 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import android.view.Menu
-import android.view.MenuItem
-import android.view.View
-import android.widget.ProgressBar
-import android.widget.SearchView
-import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import com.joseantony.seastone.R
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import com.joseantony.seastone.data.AppDatabase
 import com.joseantony.seastone.data.models.InstalledApp
 import com.joseantony.seastone.focus.Blocker
+import com.joseantony.seastone.focus.Limit
 import com.joseantony.seastone.focus.Limits
+import com.joseantony.seastone.focus.UsageHistory
+import com.joseantony.seastone.ui.theme.BackLink
+import com.joseantony.seastone.ui.theme.BigButton
+import com.joseantony.seastone.ui.theme.CheckRow
+import com.joseantony.seastone.ui.theme.Headline
+import com.joseantony.seastone.ui.theme.Label
+import com.joseantony.seastone.ui.theme.Screen
+import com.joseantony.seastone.ui.theme.Sea
+import com.joseantony.seastone.ui.theme.body
 
+data class PickRow(val packageName: String, val name: String, val note: String?, val ticked: Boolean)
+
+/** "Which apps eat your time?": the apps Seastone looks after. */
 class AppSelectionActivity : AppCompatActivity() {
 
     private val TAG = "AppSelectionActivity"
-    private lateinit var recyclerView: RecyclerView
-    private lateinit var progressBar: ProgressBar
-    private lateinit var tvEmpty: TextView
-    private lateinit var adapter: AppListAdapter
     private lateinit var database: AppDatabase
 
     private var allApps = listOf<InstalledApp>()
-    private var currentFilter = FilterMode.ALL
+    /** Average minutes a day, when Usage access is allowed. */
+    private var averages: Map<String, Long>? = null
     private val handler = Handler(Looper.getMainLooper())
 
-    enum class FilterMode {
-        ALL, BLOCKED, ALLOWED
-    }
+    private var rows by mutableStateOf(listOf<PickRow>())
+    private var status by mutableStateOf<String?>("Looking for your apps\u2026")
+    private var withoutLimit by mutableStateOf(0)
+    private var sorted by mutableStateOf("")
+    private var query by mutableStateOf("")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentWithToolbar(R.layout.activity_app_selection)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = "Select Apps to Block"
-
         database = AppDatabase.getInstance(this)
-        recyclerView = findViewById(R.id.recyclerApps)
-        progressBar = findViewById(R.id.progressBar)
-        tvEmpty = findViewById(R.id.tvEmpty)
-
-        recyclerView.layoutManager = LinearLayoutManager(this)
-        adapter = AppListAdapter(
-            mutableListOf(),
-            detail = { app -> Limits.get(this).limitFor(app.packageName)?.let { LimitText.of(it) } ?: app.packageName },
-            onLimit = { app ->
-                startActivity(
-                    Intent(this, LimitActivity::class.java)
-                        .putExtra(LimitActivity.EXTRA_PACKAGE, app.packageName)
-                )
-            },
-            onAppToggle = { app, isBlocked -> updateAppStatus(app, isBlocked) }
-        )
-        recyclerView.adapter = adapter
-
-        Log.d(TAG, "Starting to load apps...")
+        setContent {
+            PickScreen(
+                rows.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) },
+                sorted, status, query, withoutLimit,
+                onQuery = { query = it },
+                onToggle = ::toggle,
+                onDone = ::done,
+                onBack = ::finish
+            )
+        }
         loadApps()
     }
 
     override fun onResume() {
         super.onResume()
         // A limit may have changed on the screen we come back from.
-        adapter.notifyDataSetChanged()
+        if (allApps.isNotEmpty()) render()
     }
 
     private fun loadApps() {
-        showLoading(true)
-
-        // Load apps on background thread
+        // Load apps on a background thread
         Thread {
             try {
+                val usage = UsageHistory.averages(this)
                 val apps = getInstalledApps()
-                Log.d(TAG, "Loaded ${apps.size} apps")
-
+                    .sortedWith(compareBy({ -(usage?.get(it.packageName) ?: 0L) }, { it.appName.lowercase() }))
                 handler.post {
+                    averages = usage
                     allApps = apps
-                    if (apps.isEmpty()) {
-                        showEmpty("No apps found. Check permissions.")
-                    } else {
-                        showApps()
-                    }
+                    sorted = if (usage != null) "Most used first." else
+                        "A to Z. Allow Usage access in Settings to see the most used first."
+                    status = if (apps.isEmpty()) "No apps found." else null
+                    render()
                 }
-            } catch (e: Exception) {
+            } catch (e: RuntimeException) {
                 Log.e(TAG, "Error loading apps", e)
-                handler.post {
-                    showEmpty("Error loading apps: ${e.message}")
-                    Toast.makeText(this, "Error: ${e.message}", Toast.LENGTH_LONG).show()
-                }
+                handler.post { status = "The list of apps could not be read." }
             }
         }.start()
-    }
-
-    private fun showLoading(show: Boolean) {
-        progressBar.visibility = if (show) View.VISIBLE else View.GONE
-        recyclerView.visibility = View.GONE
-        tvEmpty.visibility = View.GONE
-    }
-
-    private fun showEmpty(message: String) {
-        progressBar.visibility = View.GONE
-        recyclerView.visibility = View.GONE
-        tvEmpty.visibility = View.VISIBLE
-        tvEmpty.text = message
-    }
-
-    private fun showApps() {
-        progressBar.visibility = View.GONE
-        tvEmpty.visibility = View.GONE
-        recyclerView.visibility = View.VISIBLE
-
-        adapter.updateData(allApps.toMutableList())
     }
 
     /** Every app with an icon, and anything already blocked, that can be blocked. */
@@ -142,7 +127,7 @@ class AppSelectionActivity : AppCompatActivity() {
                     InstalledApp(
                         packageName = name,
                         appName = pm.getApplicationLabel(appInfo).toString(),
-                        icon = pm.getApplicationIcon(appInfo),
+                        icon = null,
                         isSystemApp = (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0,
                         isBlocked = name in blockedApps,
                         isAllowed = name in allowedApps
@@ -154,109 +139,107 @@ class AppSelectionActivity : AppCompatActivity() {
             .sortedBy { it.appName.lowercase() }
     }
 
-    private fun updateAppStatus(app: InstalledApp, isBlocked: Boolean) {
-        if (isBlocked) {
-            database.addBlockedApp(app.packageName)
-        } else {
-            database.removeBlockedApp(app.packageName)
-        }
-        // The data layer has the last word: during a lock nothing is removed.
-        app.isBlocked = app.packageName in database.getBlockedApps()
-        if (app.isBlocked != isBlocked) {
-            Toast.makeText(this, LOCKED_MESSAGE, Toast.LENGTH_LONG).show()
-            recyclerView.post { adapter.notifyDataSetChanged() }
-        }
-    }
-
-    override fun onCreateOptionsMenu(menu: Menu?): Boolean {
-        menuInflater.inflate(R.menu.menu_app_selection, menu)
-
-        val searchItem = menu?.findItem(R.id.action_search)
-        val searchView = searchItem?.actionView as? SearchView
-        searchView?.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String?): Boolean = false
-            override fun onQueryTextChange(newText: String?): Boolean {
-                filterApps(newText)
-                return true
-            }
-        })
-
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
-            android.R.id.home -> {
-                finish()
-                true
-            }
-            R.id.action_select_all -> {
-                selectAllApps()
-                true
-            }
-            R.id.action_select_none -> {
-                selectNoApps()
-                true
-            }
-            R.id.action_filter_blocked -> {
-                currentFilter = FilterMode.BLOCKED
-                filterByStatus()
-                true
-            }
-            R.id.action_filter_allowed -> {
-                currentFilter = FilterMode.ALLOWED
-                filterByStatus()
-                true
-            }
-            R.id.action_filter_all -> {
-                currentFilter = FilterMode.ALL
-                adapter.updateData(allApps.toMutableList())
-                true
-            }
-            else -> super.onOptionsItemSelected(item)
-        }
-    }
-
-    private fun filterApps(query: String?) {
-        val filtered = if (query.isNullOrBlank()) {
-            allApps
-        } else {
-            allApps.filter {
-                it.appName.contains(query, ignoreCase = true) ||
-                it.packageName.contains(query, ignoreCase = true)
-            }
-        }
-        adapter.updateData(filtered.toMutableList())
-    }
-
-    private fun filterByStatus() {
-        val filtered = when (currentFilter) {
-            FilterMode.BLOCKED -> allApps.filter { it.isBlocked }
-            FilterMode.ALLOWED -> allApps.filter { !it.isBlocked }
-            FilterMode.ALL -> allApps
-        }
-        adapter.updateData(filtered.toMutableList())
-    }
-
-    private fun selectAllApps() {
-        database.setBlockedApps(database.getBlockedApps() + allApps.map { it.packageName })
-        showBlockList("All apps blocked")
-    }
-
-    private fun selectNoApps() {
-        val allowed = database.canRemoveApps()
-        database.setBlockedApps(database.getBlockedApps() - allApps.map { it.packageName }.toSet())
-        showBlockList(if (allowed) "All apps unblocked" else LOCKED_MESSAGE)
-    }
-
-    private fun showBlockList(message: String) {
+    private fun render() {
+        val limits = Limits.get(this)
         val blocked = database.getBlockedApps()
-        allApps.forEach { it.isBlocked = it.packageName in blocked }
-        adapter.notifyDataSetChanged()
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        rows = allApps.map { app ->
+            val limit = limits.limitFor(app.packageName)
+            val pending = limits.pendingFor(app.packageName)
+            val note = when {
+                pending != null && pending.limit.isNone -> "Limit ends tomorrow"
+                limit != null -> LimitText.of(limit)
+                else -> averages?.let { "About ${Times.duration((it[app.packageName] ?: 0L) * 60_000)} a day" }
+            }
+            PickRow(app.packageName, app.appName, note, app.packageName in blocked)
+        }
+        withoutLimit = queue().size
+    }
+
+    /** Picked apps that have no limit yet. */
+    private fun queue(): List<String> {
+        val limits = Limits.get(this)
+        val blocked = database.getBlockedApps()
+        return allApps.map { it.packageName }.filter {
+            it in blocked && limits.limitFor(it) == null && Blocker.canLimit(this, it)
+        }
+    }
+
+    private fun toggle(packageName: String, picked: Boolean) {
+        val limits = Limits.get(this)
+        if (picked) {
+            database.addBlockedApp(packageName)
+            // Picking it again withdraws a removal that was waiting.
+            if (limits.pendingFor(packageName)?.limit?.isNone == true) limits.cancelPending(packageName)
+        } else {
+            database.removeBlockedApp(packageName)
+            // The data layer has the last word: during a lock nothing is removed.
+            if (packageName in database.getBlockedApps()) {
+                Toast.makeText(this, LOCKED_MESSAGE, Toast.LENGTH_LONG).show()
+            } else if (limits.limitFor(packageName) != null) {
+                // Looser, so it waits for midnight like every other easing.
+                limits.setLimit(packageName, Limit())
+            }
+        }
+        render()
+    }
+
+    private fun done() {
+        val queue = queue()
+        if (queue.isNotEmpty() || database.getBlockedApps().isNotEmpty()) LimitActivity.next(this, queue)
+        finish()
     }
 
     private companion object {
-        const val LOCKED_MESSAGE = "Apps can't be removed from the block list during a lock"
+        const val LOCKED_MESSAGE = "Apps can't be removed while something is sealed"
     }
+}
+
+@Composable
+fun PickScreen(
+    rows: List<PickRow>,
+    sorted: String,
+    status: String?,
+    query: String,
+    withoutLimit: Int,
+    onQuery: (String) -> Unit,
+    onToggle: (String, Boolean) -> Unit,
+    onDone: () -> Unit,
+    onBack: () -> Unit
+) = Screen(scroll = false) {
+    BackLink("Back", onBack)
+    Headline("Which apps eat your time?", 48, modifier = Modifier.padding(top = 4.dp))
+    Label(status ?: sorted, body(17), Modifier.padding(top = 8.dp, bottom = 8.dp))
+    BasicTextField(
+        query, onQuery,
+        Modifier.fillMaxWidth().semantics { contentDescription = "Find an app" }.testTag("etSearch"),
+        textStyle = body(17), singleLine = true,
+        decorationBox = { field ->
+            Box(
+                Modifier.fillMaxWidth().background(Sea.Light).heightIn(min = 48.dp).padding(horizontal = 18.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (query.isEmpty()) Label("Find an app", body(17, Sea.Line))
+                field()
+            }
+        }
+    )
+    Spacer(Modifier.height(12.dp))
+    LazyColumn(Modifier.weight(1f)) {
+        items(rows, key = { it.packageName }) { row ->
+            CheckRow(
+                row.name, row.note, row.ticked, { onToggle(row.packageName, it) },
+                Modifier.testTag("app:${row.packageName}")
+            )
+            Spacer(Modifier.height(6.dp))
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    BigButton(
+        when (withoutLimit) {
+            0 -> "Done"
+            1 -> "Set a limit for 1 app"
+            else -> "Set limits for $withoutLimit apps"
+        },
+        Sea.Dark, Sea.Lime, onDone, Modifier.testTag("btnPickDone")
+    )
 }

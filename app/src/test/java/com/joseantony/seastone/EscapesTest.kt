@@ -2,6 +2,9 @@ package com.joseantony.seastone
 
 import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
 import android.content.Intent
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.assertIsOn
 import android.widget.FrameLayout
 import android.widget.TextView
 import com.joseantony.seastone.data.AppDatabase
@@ -26,6 +29,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class EscapesTest {
+    @get:org.junit.Rule val compose = androidx.compose.ui.test.junit4.createEmptyComposeRule()
+
     private lateinit var database: AppDatabase
     private val state get() = FocusState.get(app)
 
@@ -94,10 +99,23 @@ class EscapesTest {
     }
 
     @Test fun aStaleAppListScreenCannotUnblockEither() {
-        val screen = Robolectric.buildActivity(AppSelectionActivity::class.java).setup().get()
+        val pm = shadowOf(app.packageManager)
+        val activity = android.content.ComponentName("com.bad", "com.bad.Main")
+        pm.addActivityIfNotPresent(activity)
+        pm.addIntentFilterForActivity(activity, android.content.IntentFilter(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            addCategory(Intent.CATEGORY_DEFAULT)
+        })
+        Robolectric.buildActivity(AppSelectionActivity::class.java).setup()
+        compose.waitUntil(5_000) {
+            idle(50)
+            compose.onAllNodesWithTag("app:com.bad").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("app:com.bad").assertIsOn()
         state.startFocus() // after the screen was opened
-        screen.javaClass.getDeclaredMethod("selectNoApps").apply { isAccessible = true }.invoke(screen)
+        compose.tap("app:com.bad")
         assertTrue("com.bad" in database.getBlockedApps())
+        compose.onNodeWithTag("app:com.bad").assertIsOn()
     }
 
     @Test fun appsCanBeRemovedOnceNothingIsLocked() {

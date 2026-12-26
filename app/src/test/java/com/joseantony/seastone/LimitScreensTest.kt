@@ -1,6 +1,11 @@
 package com.joseantony.seastone
 
 import android.app.AlertDialog
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertTextEquals
+import com.joseantony.seastone.ui.EmergencyAppsActivity
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
@@ -10,7 +15,6 @@ import android.app.usage.UsageEvents
 import android.provider.Settings
 import android.view.View
 import android.widget.Button
-import android.widget.EditText
 import android.widget.TextView
 import com.joseantony.seastone.focus.FocusState
 import com.joseantony.seastone.focus.Limit
@@ -31,6 +35,8 @@ import org.robolectric.shadows.ShadowAlertDialog
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LimitScreensTest {
+    @get:org.junit.Rule val compose = androidx.compose.ui.test.junit4.createEmptyComposeRule()
+
     private val limits get() = Limits.get(app)
 
     @Before fun setUp() {
@@ -44,23 +50,37 @@ class LimitScreensTest {
             .putExtra(LimitActivity.EXTRA_PACKAGE, name)
     ).setup().get()
 
-    private fun LimitActivity.save(minutes: String) {
-        findViewById<EditText>(R.id.etLimitMinutes).setText(minutes)
-        findViewById<Button>(R.id.btnLimitSave).performClick()
+    private fun save(minutes: String) {
+        compose.onNodeWithTag("etLimitMinutes").performTextReplacement(minutes)
+        compose.tap("btnLimitSave")
     }
 
     @Test fun aLooserChangeShowsAsStartingTomorrowAndCanBeCancelled() {
-        val screen = limitScreen("com.video")
-        screen.save("30")
+        limitScreen("com.video")
+        save("30")
         assertEquals(Limit(minutes = 30), limits.limitFor("com.video"))
-        screen.save("90")
-        val pending = screen.findViewById<TextView>(R.id.tvLimitPending)
-        assertEquals(View.VISIBLE, pending.visibility)
-        assertEquals("Starts tomorrow: 90 minutes a day", pending.text.toString())
-        screen.findViewById<Button>(R.id.btnLimitCancel).performClick()
-        assertEquals(View.GONE, pending.visibility)
-        assertEquals("30", screen.findViewById<EditText>(R.id.etLimitMinutes).text.toString())
+        save("90")
+        compose.onNodeWithTag("tvLimitPending").assertTextEquals("Starts tomorrow: 90 minutes a day")
+        compose.tap("btnLimitCancel")
+        compose.onNodeWithTag("tvLimitPending").assertDoesNotExist()
+        compose.onNodeWithTag("etLimitMinutes").assertTextEquals("30")
         assertTrue("saving a limit does not end first setup", !limits.setupFinished)
+    }
+
+    @Test fun aNewAppAddedAfterSetupStartsTomorrow() {
+        val pm = shadowOf(app.packageManager)
+        val activity = ComponentName("com.maps", "com.maps.Main")
+        pm.addActivityIfNotPresent(activity)
+        pm.addIntentFilterForActivity(activity, IntentFilter(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            addCategory(Intent.CATEGORY_DEFAULT)
+        })
+        limits.finishSetup()
+        Robolectric.buildActivity(EmergencyAppsActivity::class.java).setup()
+        compose.tap("app:com.maps")
+        assertTrue("com.maps" in limits.pendingEmergencyApps())
+        assertTrue("com.maps" !in limits.emergencyApps())
+        compose.onNodeWithText("Added. Starts tomorrow", useUnmergedTree = true).assertExists()
     }
 
     @Test fun anAlwaysOpenAppCannotBeGivenALimit() {

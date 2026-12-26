@@ -8,6 +8,12 @@ import androidx.compose.runtime.Composable
 import com.joseantony.seastone.ui.EmergencyPlan
 import com.joseantony.seastone.ui.EmergencyScreen
 import com.joseantony.seastone.ui.PauseScreen
+import com.joseantony.seastone.ui.PickScreen
+import com.joseantony.seastone.ui.PickRow
+import com.joseantony.seastone.ui.LimitScreen
+import com.joseantony.seastone.ui.LimitForm
+import com.joseantony.seastone.ui.EmergencyRow
+import com.joseantony.seastone.ui.EmergencyAppsScreen
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,6 +46,40 @@ class ScreenshotTest {
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             assertTrue(file.length() > 0)
         }
+    }
+
+    @Test fun pick() = shoot("03-pick-apps") {
+        PickScreen(
+            listOf(
+                PickRow("a", "Instagram", "About 52 min a day", true),
+                PickRow("b", "YouTube", "About 1 h 10 min a day", true),
+                PickRow("c", "Reddit", "About 35 min a day", true),
+                PickRow("d", "Games", "About 20 min a day", false),
+                PickRow("e", "News", "About 12 min a day", false)
+            ),
+            "Most used first.", null, "", 3, {}, { _, _ -> }, {}, {}
+        )
+    }
+
+    @Test fun limit() = shoot("04-daily-limit") {
+        LimitScreen(
+            "Instagram", LimitForm("30", "10", true),
+            "You use it about 52 minutes a day now. A limit well below that works best.",
+            null, null, {}, {}, {}, {}
+        )
+    }
+
+    @Test fun emergencyApps() = shoot("10-emergency-apps") {
+        EmergencyAppsScreen(
+            listOf(
+                EmergencyRow("a", "Gallery", "Opens in an emergency", true),
+                EmergencyRow("b", "Gmail", "Opens in an emergency", true),
+                EmergencyRow("c", "Maps", "Opens in an emergency", true),
+                EmergencyRow("d", "WhatsApp", "Added. Starts tomorrow", true),
+                EmergencyRow("e", "Chrome", "Stays sealed", false)
+            ),
+            false, false, { _, _ -> }, {}, {}, {}
+        )
     }
 
     @Test fun night() = shoot("11-night-seal") { NightScreen("10 AM", "8 h 40 min to go", {}, {}, {}) }

@@ -36,10 +36,4 @@ class ToolbarTest {
         assertNotNull(activity.supportActionBar)
         assertMenuHas(activity, R.id.action_emergency, R.id.action_stats)
     }
-
-    @Test fun appListSearchAndBlockAllAreReachable() {
-        val activity = Robolectric.buildActivity(AppSelectionActivity::class.java).setup().visible().get()
-        assertNotNull(activity.supportActionBar)
-        assertMenuHas(activity, R.id.action_search, R.id.action_select_all)
-    }
 }
