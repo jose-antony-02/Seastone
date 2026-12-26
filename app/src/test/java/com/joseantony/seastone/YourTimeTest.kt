@@ -73,6 +73,16 @@ class YourTimeTest {
         assertEquals(1, UsageHistory.openings(events, at("2026-03-10T12:00")).size)
     }
 
+    @Test fun aPhoneThatIsOffShowsNoApp() {
+        val off = use("a", "2026-03-09T09:00", "2026-03-09T09:10").dropLast(1)
+        // A flat battery: nothing is recorded until the next start.
+        val flat = off + Triple("android", android.app.usage.UsageEvents.Event.DEVICE_STARTUP, at("2026-03-10T08:00"))
+        assertEquals(0, days(flat).sumOf { it.apps["a"]?.minutes ?: 0 })
+        val shut = off + Triple("android", android.app.usage.UsageEvents.Event.DEVICE_SHUTDOWN, at("2026-03-09T09:20")) +
+            Triple("android", android.app.usage.UsageEvents.Event.DEVICE_STARTUP, at("2026-03-10T08:00"))
+        assertEquals(20, days(shut).sumOf { it.apps["a"]?.minutes ?: 0 })
+    }
+
     @Test fun usualIsTheAverageOfTheEarlierFullDays() {
         val events = use("a", "2026-03-07T12:00", "2026-03-07T12:50") + // the first, partial, day
             use("a", "2026-03-08T12:00", "2026-03-08T12:20") +

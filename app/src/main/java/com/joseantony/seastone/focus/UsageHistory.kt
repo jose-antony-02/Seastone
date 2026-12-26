@@ -74,6 +74,8 @@ object UsageHistory {
         now: Long,
         zone: ZoneId
     ): List<DayUse> {
+        @Suppress("NAME_SHADOWING")
+        val events = powered(events)
         fun startOf(date: LocalDate) = date.atStartOfDay(zone).toInstant().toEpochMilli()
         val first = events.firstOrNull()?.third
         val names = events.mapTo(HashSet()) { it.first }
@@ -162,6 +164,24 @@ object UsageHistory {
     }
 
     /**
+     * A phone that is off shows no app. A shutdown ends every visit. A flat
+     * battery records none, so a startup ends them at the last thing recorded.
+     */
+    private fun powered(events: List<Triple<String, Int, Long>>): List<Triple<String, Int, Long>> {
+        var last: Long? = null
+        return events.map { event ->
+            val (name, type, time) = event
+            val ended = when (type) {
+                UsageEvents.Event.DEVICE_SHUTDOWN -> time
+                UsageEvents.Event.DEVICE_STARTUP -> last ?: time
+                else -> null
+            }
+            last = time
+            if (ended == null) event else Triple(name, UsageEvents.Event.SCREEN_NON_INTERACTIVE, ended)
+        }
+    }
+
+    /**
      * Time each of [apps] was in front between [from] and [to], from a list of
      * (package, event type, time) in time order.
      */
@@ -171,6 +191,8 @@ object UsageHistory {
         from: Long,
         to: Long
     ): Map<String, Long> {
+        @Suppress("NAME_SHADOWING")
+        val events = powered(events)
         val since = HashMap<String, Long>()
         val total = HashMap<String, Long>()
         fun stop(name: String, at: Long) {
