@@ -308,4 +308,65 @@ class LimitJourneyTest {
         compose.onNodeWithText("You used all 30 minutes today.").assertExists()
         compose.onNodeWithText("No emergency access for this app").assertExists()
     }
+
+    // --- a seal and apps that have a limit but are no longer picked ---
+
+    private fun verdict(name: String) = Blocker.verdict(app, state, name)
+
+    @Test fun sealAllAlsoSealsAnAppThatOnlyHasALimit() {
+        limits.setLimit("com.video", Limit(minutes = 30))
+        assertEquals(Verdict.ALLOW, verdict("com.video"))
+        state.startFocus()
+        assertEquals(Verdict.LOCKED, verdict("com.video"))
+        assertEquals(Verdict.ALLOW, verdict("com.other"))
+        use("com.video", 1)
+        assertTrue(homes() > 0)
+    }
+
+    @Test fun aShortSealAlsoSealsAnAppThatOnlyHasALimit() {
+        limits.setLimit("com.video", Limit(pause = true))
+        state.startSession(15)
+        assertEquals(Verdict.LOCKED, verdict("com.video"))
+    }
+
+    @Test fun emergencyAndAlwaysOpenAppsStayOpenWhateverTheirLimit() {
+        emergencyApps("com.maps")
+        limits.setLimit("com.maps", Limit(minutes = 30))
+        limits.setLimit("com.android.dialer", Limit(minutes = 30))
+        state.startFocus()
+        assertEquals(Verdict.LOCKED, verdict("com.maps"))
+        assertEquals(Verdict.ALLOW, verdict("com.android.dialer"))
+        state.startOverride()
+        assertEquals(Verdict.ALLOW, verdict("com.maps"))
+    }
+
+    @Test fun aSealFailsOpenForAnAppWhoseLimitCannotBeRead() {
+        app.getSharedPreferences(Limits.PREFS_NAME, Context.MODE_PRIVATE).edit()
+            .putString("limit:com.video", "broken").commit()
+        database.addBlockedApp("com.bad")
+        state.startFocus()
+        assertEquals(Verdict.ALLOW, verdict("com.video"))
+        assertEquals(Verdict.LOCKED, verdict("com.bad"))
+    }
+
+    @Test fun theSealedScreenListsAnAppThatOnlyHasALimit() {
+        install("com.video", "Videos")
+        grantRequiredPermissions()
+        limits.setLimit("com.video", Limit(minutes = 30))
+        state.startFocus()
+        Robolectric.buildActivity(MainActivity::class.java).setup()
+        compose.onNodeWithText("Videos").assertExists()
+    }
+
+    private fun install(name: String, label: String) {
+        shadowOf(app.packageManager).installPackage(
+            android.content.pm.PackageInfo().apply {
+                packageName = name
+                applicationInfo = android.content.pm.ApplicationInfo().also {
+                    it.packageName = name
+                    it.nonLocalizedLabel = label
+                }
+            }
+        )
+    }
 }

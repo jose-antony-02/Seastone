@@ -134,8 +134,8 @@ class MainActivity : AppCompatActivity() {
             done.contains(false) -> Home.Setup(done, emergency)
             override == null && end != null -> Home.AllSealed(
                 Times.clock(this, end), Times.duration(end - state.now()),
-                // At night the whole phone is sealed; otherwise only the picked apps.
-                names.filter { night != null || it.first in database.getBlockedApps() }.map { it.second },
+                // Picked apps and apps with a limit: a seal closes both.
+                names.map { it.second },
                 timer = session != null, emergency = emergency
             )
             else -> Home.Stones(

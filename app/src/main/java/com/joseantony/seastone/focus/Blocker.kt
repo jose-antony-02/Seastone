@@ -54,10 +54,13 @@ object Blocker {
             EMERGENCY + listOfNotNull(system.launcher, context.packageName, SYSTEM_UI)
     }
 
-    /** Whether a lock keeps [packageName] closed now. */
+    /**
+     * Whether a lock keeps [packageName] closed now: a picked app, or one that
+     * still has a limit after it was un-picked.
+     */
     fun mustBlock(context: Context, state: FocusState, packageName: String): Boolean =
         state.isBlockingNow() &&
-            AppDatabase.getInstance(context).isAppBlocked(packageName) &&
+            (AppDatabase.getInstance(context).isAppBlocked(packageName) || hasLimit(context, packageName)) &&
             AppRules.decide(
                 AppSituation(
                     alwaysOpen = isAlwaysOpen(context, packageName),
@@ -65,6 +68,14 @@ object Blocker {
                     emergencyOpen = isOpenForEmergency(context, state, packageName)
                 )
             ) == Verdict.LOCKED
+
+    /** A limit that cannot be read counts as none: the app opens. */
+    private fun hasLimit(context: Context, packageName: String): Boolean = try {
+        Limits.get(context).limitFor(packageName) != null
+    } catch (e: RuntimeException) {
+        Log.e("Blocker", "Could not read the limit", e)
+        false
+    }
 
     /** Apps that are always open cannot be given limits. */
     fun canLimit(context: Context, packageName: String): Boolean =
