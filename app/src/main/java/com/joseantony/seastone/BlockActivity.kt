@@ -178,7 +178,7 @@ private fun BigSealedStone() {
             contentAlignment = Alignment.Center
         ) {
             Label(
-                "SEALED", display((outer.value * 0.55f).toInt(), Sea.Dark, lineHeight = 1f),
+                "SEALED", display((outer.value * 0.5f).toInt(), Sea.Dark, lineHeight = 1f),
                 // The headline below says the same in words.
                 Modifier.clearAndSetSemantics { }
             )
