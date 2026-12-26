@@ -72,7 +72,7 @@ class FocusGuardAccessibilityService : AccessibilityService() {
             val watching = getSystemService(PowerManager::class.java).isInteractive &&
                 !getSystemService(KeyguardManager::class.java).isKeyguardLocked
             // A dark or locked screen is not use.
-            if (!watching) limits.away()
+            if (!watching) stopTiming()
             if (!tickQueryPending && watching && needsLook()) {
                 tickQueryPending = true
                 withActivePackage { active ->
@@ -93,7 +93,22 @@ class FocusGuardAccessibilityService : AccessibilityService() {
         val now = SystemClock.elapsedRealtime()
         if (!missedTimeAdded || now - lastMarkedAt < IDLE_LOOK_MILLIS) return
         lastMarkedAt = now
-        limits.markCounted()
+        safely(Unit) { if (limits.limitedApps().isNotEmpty()) limits.markCounted() }
+    }
+
+    /** A fault in the limits must never stop the service. */
+    private fun <T> safely(otherwise: T, action: () -> T): T = try {
+        action()
+    } catch (e: RuntimeException) {
+        Log.e(TAG, "The limits failed", e)
+        otherwise
+    }
+
+    private fun stopTiming() = safely(Unit) { limits.away() }
+
+    /** Makes the next tick ask again: a pause or block screen may not have appeared. */
+    private fun lookAgain() {
+        lastLookAt = SystemClock.elapsedRealtime() - IDLE_LOOK_MILLIS
     }
     private var lastLookAt = 0L
     private val pauseGate = BlockGate()
@@ -105,8 +120,10 @@ class FocusGuardAccessibilityService : AccessibilityService() {
      */
     private fun needsLook(): Boolean {
         val now = SystemClock.elapsedRealtime()
-        val needed = isAnythingBlocking() || limits.timing != null ||
-            (limits.limitedApps().isNotEmpty() && now - lastLookAt >= IDLE_LOOK_MILLIS)
+        val needed = isAnythingBlocking() || safely(false) {
+            limits.timing != null ||
+                (limits.limitedApps().isNotEmpty() && now - lastLookAt >= IDLE_LOOK_MILLIS)
+        }
         if (needed) lastLookAt = now
         return needed
     }
@@ -149,13 +166,16 @@ class FocusGuardAccessibilityService : AccessibilityService() {
 
     /** Stops the clock on a limited app as soon as the screen goes dark. */
     private val screenOffReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = limits.away()
+        override fun onReceive(context: Context, intent: Intent) = stopTiming()
     }
 
     /** Android only tells of the next alarm, so it has to be noted in advance. */
     private fun watchAlarms() {
         val state = FocusState.get(this)
-        if (!state.nightEnabled && state.nightEndsAt() == null && !state.isBlockingNow()) return
+        // A limited clock app must also be recognised while its alarm rings.
+        if (!state.nightEnabled && state.nightEndsAt() == null && !state.isBlockingNow() &&
+            safely(true) { limits.limitedApps().isEmpty() }
+        ) return
         NightGuard.shared.failOpen(SystemClock.elapsedRealtime(), ::logFailure) {
             DeviceSignals.alarmRinging(this)
         }
@@ -188,9 +208,11 @@ class FocusGuardAccessibilityService : AccessibilityService() {
             )
             receiverRegistered = true
         }
+        // Read now: timing that starts meanwhile would move it.
+        val countedUpTo = safely(0L) { limits.countedUpTo() }
         queryExecutor.execute {
             try {
-                UsageHistory.addMissedTime(this, limits, FocusState.get(this))
+                UsageHistory.addMissedTime(this, limits, FocusState.get(this), countedUpTo)
             } catch (e: RuntimeException) {
                 Log.w(TAG, "Could not read the usage records", e)
             }
@@ -250,7 +272,7 @@ class FocusGuardAccessibilityService : AccessibilityService() {
         if (Blocker.isTransient(this, packageName)) return
         val state = FocusState.get(this)
         if (checkNight(state, packageName)) {
-            limits.away()
+            stopTiming()
             return
         }
         checkTamper(state, packageName)
@@ -261,17 +283,19 @@ class FocusGuardAccessibilityService : AccessibilityService() {
                 if (!DeviceSignals.isSystemPart(packageName)) timeUse(packageName)
             }
             Verdict.PAUSE -> {
-                limits.away()
+                stopTiming()
+                lookAgain()
                 showPause(packageName)
             }
             else -> {
-                limits.away()
+                stopTiming()
+                lookAgain()
                 Blocker.block(this, packageName, verdict) { performGlobalAction(GLOBAL_ACTION_HOME) }
             }
         }
     }
 
-    private fun timeUse(packageName: String) {
+    private fun timeUse(packageName: String) = safely(Unit) {
         limits.seen(packageName)
         if (limits.takeWarning(packageName)) NotificationHelper(this).showFiveMinutesLeft(packageName)
     }
@@ -408,7 +432,7 @@ class FocusGuardAccessibilityService : AccessibilityService() {
         if (receiverRegistered) {
             unregisterReceiver(unlockReceiver)
             unregisterReceiver(screenOffReceiver)
-            limits.away()
+            stopTiming()
             receiverRegistered = false
         }
         tickQueryPending = false

@@ -2,6 +2,7 @@ package com.focusguard.focus
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import com.focusguard.MainActivity
 import com.focusguard.data.AppDatabase
 import java.time.Instant
@@ -332,10 +333,17 @@ class FocusState(
             AppDatabase.getInstance(context),
             object : LockExtras {
                 private val limits get() = Limits.get(context)
-                override fun anyLimits() = limits.limitedApps().isNotEmpty()
-                override fun anySealed() = limits.anySealed()
-                override fun spendEmergencyUse() = limits.spendEmergencyUse()
-                override fun lockStarted() = limits.finishSetup()
+                // A fault in the limits must not take the locks down with it.
+                private fun <T> safely(otherwise: T, action: () -> T): T = try {
+                    action()
+                } catch (e: RuntimeException) {
+                    Log.e("FocusState", "The limits failed", e)
+                    otherwise
+                }
+                override fun anyLimits() = safely(false) { limits.limitedApps().isNotEmpty() }
+                override fun anySealed() = safely(false) { limits.anySealed() }
+                override fun spendEmergencyUse() = safely(true) { limits.spendEmergencyUse() }
+                override fun lockStarted() = safely(Unit) { limits.finishSetup() }
             }
         )
     }

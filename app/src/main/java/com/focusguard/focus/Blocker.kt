@@ -101,7 +101,12 @@ object Blocker {
         packageName in neverBlocked(context) || isRingingClock(context, packageName)
 
     fun isOpenForEmergency(context: Context, state: FocusState, packageName: String): Boolean =
-        state.overrideEndsAt() != null && packageName in Limits.get(context).emergencyApps()
+        state.overrideEndsAt() != null && try {
+            packageName in Limits.get(context).emergencyApps()
+        } catch (e: RuntimeException) {
+            Log.e("Blocker", "Could not read the Emergency apps", e)
+            true // fail open
+        }
 
     /** A ringing alarm can always be switched off. */
     private fun isRingingClock(context: Context, packageName: String): Boolean =

@@ -1,6 +1,16 @@
 package com.focusguard
 
 import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
+import com.focusguard.focus.Verdict
+import com.focusguard.focus.DeviceSignals
+import com.focusguard.focus.TimeSource
+import com.focusguard.focus.Blocker
+import android.provider.AlarmClock
+import android.content.IntentFilter
+import android.content.Context
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
@@ -171,6 +181,57 @@ class LimitJourneyTest {
         use("com.video", 61)
         assertTrue(state.isProtectingNow())
         assertFalse(state.setProtection(false))
+    }
+
+    @Test fun aKeyboardOrTheShadeDoesNotEndAVisit() {
+        limits.setLimit("com.video", Limit(opens = 1))
+        use("com.video", 10)
+        repeat(4) {
+            ShadowSystemClock.advanceBy(Duration.ofSeconds(10))
+            service.open("com.android.systemui")
+            service.open("android")
+            service.open("com.video")
+        }
+        assertEquals(0, homes())
+        assertEquals(1, limits.usage("com.video").opens)
+    }
+
+    @Test fun aDarkScreenIsNotUse() {
+        limits.setLimit("com.video", Limit(minutes = 60))
+        use("com.video", 10)
+        // The receiver the service registers for the screen going off.
+        val field = FocusGuardAccessibilityService::class.java.getDeclaredField("screenOffReceiver")
+            .apply { isAccessible = true }
+        (field.get(service) as BroadcastReceiver).onReceive(app, Intent(Intent.ACTION_SCREEN_OFF))
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(20))
+        service.open("com.video")
+        val used = limits.usage("com.video").usedMillis
+        assertTrue("$used", used in 9_000..12_000)
+    }
+
+    @Test fun aRingingAlarmCanBeSwitchedOffInASealedClock() {
+        val clock = ComponentName("com.clock", "com.clock.Alarms")
+        val packages = shadowOf(app.packageManager)
+        packages.addActivityIfNotPresent(clock)
+        packages.addIntentFilterForActivity(clock, IntentFilter(AlarmClock.ACTION_SHOW_ALARMS).apply {
+            addCategory(Intent.CATEGORY_DEFAULT)
+        })
+        limits.setLimit("com.clock", Limit(minutes = 1))
+        use("com.clock", 61)
+        assertEquals(Verdict.SEALED_TIME, Blocker.verdict(app, state, "com.clock"))
+        val alarms = app.getSystemService(AlarmManager::class.java)
+        val show = PendingIntent.getActivity(app, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        alarms.setAlarmClock(AlarmManager.AlarmClockInfo(TimeSource.System.now() + 60_000, show), show)
+        DeviceSignals.alarmRinging(app)
+        advance(2)
+        assertEquals(Verdict.ALLOW, Blocker.verdict(app, state, "com.clock"))
+    }
+
+    @Test fun damagedLimitDataLetsTheAppOpen() {
+        app.getSharedPreferences(Limits.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().putString("limit:com.video", "nonsense").commit()
+        service.open("com.video")
+        assertEquals(0, homes())
     }
 
     @Test fun theSealedScreenSaysWhatHappened() {

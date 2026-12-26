@@ -57,9 +57,8 @@ object UsageHistory {
     }
 
     /** Adds the time the service did not see, for example after it was stopped. */
-    fun addMissedTime(context: Context, limits: Limits, state: FocusState) {
+    fun addMissedTime(context: Context, limits: Limits, state: FocusState, counted: Long) {
         val apps = limits.limitedApps()
-        val counted = limits.countedUpTo()
         if (apps.isEmpty() || counted == 0L || !AppMonitorService.hasUsageAccess(context)) return
         val wall = System.currentTimeMillis()
         // The records use the phone's clock, which may differ from ours.
