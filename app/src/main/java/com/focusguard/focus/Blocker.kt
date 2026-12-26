@@ -88,7 +88,7 @@ object Blocker {
                     emergencyOpen = isOpenForEmergency(context, state, packageName),
                     seal = seal,
                     needsPause = limit.pause && !limits.isSameVisit(packageName),
-                    callInProgress = DeviceSignals.callInProgress(context)
+                    appCall = DeviceSignals.appCallOrRinging(context)
                 )
             )
         } catch (e: RuntimeException) {

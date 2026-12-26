@@ -64,7 +64,7 @@ Order of checks:
 
 1. Night Lock: only the phone, keyboard, system dialogs and ringing alarm apps are allowed.
 2. Protection: go Home from a page that would disable FocusGuard.
-3. Block list (`AppRules`): always open or an Emergency app during emergency access, then locked, then (unless on a call) used up, then pause.
+3. Block list (`AppRules`): always open or an Emergency app during emergency access, then locked, then (unless a call inside an app is on, or something is ringing) used up, then pause.
 4. Locked or used up: go Home, then show `BlockActivity`. Pause: show `PauseActivity` over the app. Otherwise, time the app if it has a limit.
 
 A lock stays on during emergency access; the access is decided app by app.

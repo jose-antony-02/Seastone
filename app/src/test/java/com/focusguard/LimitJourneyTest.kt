@@ -103,6 +103,20 @@ class LimitJourneyTest {
         advance(1)
         service.open("com.chat")
         assertEquals(before, homes())
+        app.getSystemService(AudioManager::class.java).mode = AudioManager.MODE_RINGTONE
+        advance(1)
+        service.open("com.chat")
+        assertEquals(before, homes())
+    }
+
+    @Test fun anOrdinaryPhoneCallDoesNotOpenASealedApp() {
+        limits.setLimit("com.chat", Limit(minutes = 1))
+        use("com.chat", 61)
+        val before = homes()
+        app.getSystemService(AudioManager::class.java).mode = AudioManager.MODE_IN_CALL
+        advance(1)
+        service.open("com.chat")
+        assertEquals(before + 1, homes())
     }
 
     @Test fun appsThatAreAlwaysOpenIgnoreAnyStoredLimit() {

@@ -244,7 +244,7 @@ class LimitsTest {
         assertEquals(Verdict.ALLOW, AppRules.decide(worst.copy(alwaysOpen = false, emergencyOpen = true)))
         val limited = AppSituation(alwaysOpen = false, seal = Seal.OPENS, needsPause = true)
         assertEquals(Verdict.SEALED_OPENS, AppRules.decide(limited))
-        assertEquals(Verdict.ALLOW, AppRules.decide(limited.copy(callInProgress = true)))
+        assertEquals(Verdict.ALLOW, AppRules.decide(limited.copy(appCall = true)))
         assertEquals(Verdict.PAUSE, AppRules.decide(limited.copy(seal = null)))
     }
 }

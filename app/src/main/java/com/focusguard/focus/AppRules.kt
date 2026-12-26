@@ -28,7 +28,8 @@ data class AppSituation(
     val seal: Seal? = null,
     /** The app is set to Pause first and this is a new opening. */
     val needsPause: Boolean = false,
-    val callInProgress: Boolean = false
+    /** A call inside an app, or something ringing. */
+    val appCall: Boolean = false
 )
 
 object AppRules {
@@ -36,7 +37,7 @@ object AppRules {
         app.alwaysOpen || app.emergencyOpen -> Verdict.ALLOW
         app.locked -> Verdict.LOCKED
         // A limit must never cut off a call made in an app.
-        app.callInProgress -> Verdict.ALLOW
+        app.appCall -> Verdict.ALLOW
         app.seal == Seal.TIME -> Verdict.SEALED_TIME
         app.seal == Seal.OPENS -> Verdict.SEALED_OPENS
         app.needsPause -> Verdict.PAUSE

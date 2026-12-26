@@ -34,6 +34,15 @@ object DeviceSignals {
     fun callInProgress(context: Context): Boolean =
         context.getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL
 
+    /**
+     * A call made inside an app, or something ringing. An answered phone call is
+     * not one: it happens in the dialer, which is always open anyway.
+     */
+    fun appCallOrRinging(context: Context): Boolean {
+        val mode = context.getSystemService(AudioManager::class.java).mode
+        return mode == AudioManager.MODE_IN_COMMUNICATION || mode == AudioManager.MODE_RINGTONE
+    }
+
     fun alarmRinging(context: Context): Boolean {
         val now = System.currentTimeMillis()
         alarms.update(now, context.getSystemService(AlarmManager::class.java).nextAlarmClock?.triggerTime)
