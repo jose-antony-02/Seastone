@@ -50,13 +50,14 @@ There is no server and no database library. Everything is stored in SharedPrefer
 
 ## Enforcement
 
-`FocusGuardAccessibilityService` handles window changes and also checks the active window once a second while something is locked or a limited app is in front, and every 10 seconds while limits exist. With no limits there is no extra work.
+`FocusGuardAccessibilityService` handles window changes and also checks the active window once a second while something is locked or a limited app is in front, and every 2 seconds while limits exist. With no limits there is no extra work.
 
 Asking for the active window (`getRootInActiveWindow`) waits up to 5 seconds for a reply from the front app's UI thread ([client](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/view/accessibility/AccessibilityInteractionClient.java), [controller](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/view/AccessibilityInteractionController.java)), which is slow while an app is starting. So:
 
 - A fresh event (under 1 s old, newer than the last one) whose class is an activity of its package is acted on at once.
 - Dialogs, popups, overlays and late events are checked against the active window, on a background thread.
 - A window answer is dropped if another activity has opened since it was asked for.
+- If the window has not caught up with an event, it is asked again several times over about 2 seconds.
 - Keyboard, launcher and dialer lookups are cached for 5 seconds.
 
 Order of checks:

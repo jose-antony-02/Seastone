@@ -7,6 +7,7 @@ import com.focusguard.focus.TimeSource
 import com.focusguard.focus.Blocker
 import android.provider.AlarmClock
 import android.content.IntentFilter
+import android.os.SystemClock
 import android.content.Context
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -232,6 +233,37 @@ class LimitJourneyTest {
             .edit().putString("limit:com.video", "nonsense").commit()
         service.open("com.video")
         assertEquals(0, homes())
+    }
+
+    /** A link opens an app: one event arrives before the window is the app's. */
+    @Test fun aSealedAppOpenedByALinkClosesWithinTwoSeconds() {
+        limits.setLimit("com.web", Limit(minutes = 1))
+        use("com.web", 61)
+        service.open("com.home")
+        val before = homes()
+        val arrives = SystemClock.elapsedRealtime() + 1_200
+        service.readActivePackage = {
+            if (SystemClock.elapsedRealtime() < arrives) "com.home" else "com.web"
+        }
+        service.open("com.web")
+        idle(2_100)
+        assertEquals(before + 1, homes())
+    }
+
+    @Test fun anAppThatOpensWithNoEventIsSeenWithinTwoSeconds() {
+        limits.setLimit("com.web", Limit(minutes = 1))
+        use("com.web", 61)
+        service.open("com.home")
+        val before = homes()
+        var front = "com.home"
+        service.readActivePackage = { front }
+        val field = FocusGuardAccessibilityService::class.java.getDeclaredField("tick")
+            .apply { isAccessible = true }
+        (field.get(service) as Runnable).run()
+        idle(3_000)
+        front = "com.web"
+        idle(2_100)
+        assertTrue(homes() > before)
     }
 
     @Test fun theSealedScreenSaysWhatHappened() {

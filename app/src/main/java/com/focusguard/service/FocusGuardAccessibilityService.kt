@@ -91,7 +91,7 @@ class FocusGuardAccessibilityService : AccessibilityService() {
     /** Records that limits are being watched, so that only real gaps get filled in. */
     private fun noteWatching() {
         val now = SystemClock.elapsedRealtime()
-        if (!missedTimeAdded || now - lastMarkedAt < IDLE_LOOK_MILLIS) return
+        if (!missedTimeAdded || now - lastMarkedAt < MARK_MILLIS) return
         lastMarkedAt = now
         safely(Unit) { if (limits.limitedApps().isNotEmpty()) limits.markCounted() }
     }
@@ -248,12 +248,23 @@ class FocusGuardAccessibilityService : AccessibilityService() {
                 check(packageName)
             } else {
                 // Either an app already left, or the window has not caught up yet.
-                handler.postDelayed(
-                    { withActivePackage { if (it == packageName) check(packageName) } },
-                    RECHECK_MILLIS
-                )
+                checkWhenInFront(packageName, 0)
             }
         }
+    }
+
+    /**
+     * A window can take a second or two to become the active one, above all when
+     * a link opens an app. So look a few more times, then leave it to the tick.
+     */
+    private fun checkWhenInFront(packageName: String, attempt: Int) {
+        val wait = RECHECK_AFTER_MILLIS.getOrNull(attempt) ?: return
+        handler.postDelayed({
+            withActivePackage {
+                if (it == packageName) check(packageName)
+                else checkWhenInFront(packageName, attempt + 1)
+            }
+        }, wait)
     }
 
     private fun isActivity(packageName: String, className: String): Boolean {
@@ -447,7 +458,11 @@ class FocusGuardAccessibilityService : AccessibilityService() {
         private const val MAX_CACHED_ACTIVITIES = 500
         private const val SCREEN_CHECK_MILLIS = 1500L
         private const val GUARD_COOLDOWN_MILLIS = 1000L
-        private const val IDLE_LOOK_MILLIS = 10_000L
+        /** How often to look while limits exist, in case an opening sent no event. */
+        private const val IDLE_LOOK_MILLIS = 2_000L
+        private const val MARK_MILLIS = 10_000L
+        /** About two seconds of further looks after an event. */
+        private val RECHECK_AFTER_MILLIS = longArrayOf(300, 300, 500, 900)
         private const val TAG = "FocusGuardAccessibility"
 
         private var instance: FocusGuardAccessibilityService? = null
