@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="stone">#CDD0C8</color>
-    <color name="stone_light">#E4E6E0</color>
     <color name="stone_dark">#1E211D</color>
     <color name="stone_night">#11130F</color>
     <color name="lime">#C6F24E</color>
