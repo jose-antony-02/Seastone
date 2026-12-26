@@ -218,7 +218,7 @@ fun PickScreen(
                 Modifier.fillMaxWidth().background(Sea.Light).heightIn(min = 48.dp).padding(horizontal = 18.dp),
                 contentAlignment = Alignment.CenterStart
             ) {
-                if (query.isEmpty()) Label("Find an app", body(17, Sea.Line))
+                if (query.isEmpty()) Label("Find an app", body(17, Sea.DarkStone))
                 field()
             }
         }
