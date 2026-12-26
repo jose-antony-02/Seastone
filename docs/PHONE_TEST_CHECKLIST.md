@@ -1,6 +1,6 @@
 # Phone test checklist (Seastone 1.0)
 
-Seastone has **not** been tried on a real phone, and its new screens have not been tried on a virtual phone either. This list is for that.
+Seastone has been tried on a virtual phone (a pretend phone on a computer). It has **not** been tried on a real phone. This list is for that.
 
 Do the steps in order. Keep another phone or a clock nearby. If you get stuck, restart in safe mode, turn off Seastone's device admin permission, then uninstall it. Write down your phone model, Android version and language.
 
