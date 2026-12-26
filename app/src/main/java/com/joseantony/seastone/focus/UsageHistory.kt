@@ -17,6 +17,8 @@ import java.util.concurrent.Executors
 object UsageHistory {
     private const val DAY = 24 * 60 * 60_000L
     private const val DAYS_BEFORE = 7L
+    private const val SHORTEST_VISIT = 3_000L
+    private const val SCREEN_CHANGE = 1_000L
 
     /** Average minutes a day over the last 7 days for every app, or null when unknown. */
     fun averages(context: Context): Map<String, Long>? {
@@ -75,7 +77,7 @@ object UsageHistory {
         fun startOf(date: LocalDate) = date.atStartOfDay(zone).toInstant().toEpochMilli()
         val first = events.firstOrNull()?.third
         val names = events.mapTo(HashSet()) { it.first }
-        val openings = openings(events)
+        val openings = openings(events, now)
         return (DAYS_BEFORE downTo 0L).map { ago ->
             val date = today.minusDays(ago)
             val from = startOf(date)
@@ -92,28 +94,54 @@ object UsageHistory {
         }
     }
 
-    /** Each time an app was opened: coming back within 30 seconds is the same opening. */
-    fun openings(events: List<Triple<String, Int, Long>>): List<Pair<String, Long>> {
-        val front = HashSet<String>()
-        val left = HashMap<String, Long>()
+    /**
+     * Each time an app was opened. A visit shorter than 3 seconds, such as to a
+     * sealed app that is closed again, is not one and changes nothing. Coming
+     * back within 30 seconds of a visit is the same opening.
+     */
+    fun openings(events: List<Triple<String, Int, Long>>, now: Long): List<Pair<String, Long>> {
         val opened = mutableListOf<Pair<String, Long>>()
-        for ((name, type, time) in events) {
-            when (type) {
-                UsageEvents.Event.SCREEN_NON_INTERACTIVE -> {
-                    front.forEach { left[it] = time }
-                    front.clear()
-                }
-                UsageEvents.Event.ACTIVITY_RESUMED -> if (front.add(name)) {
-                    val since = left[name]
-                    if (since == null || time - since > Limits.RETURN_MILLIS) opened.add(name to time)
-                }
-                UsageEvents.Event.ACTIVITY_PAUSED -> {
-                    front.remove(name)
-                    left[name] = time
-                }
+        visits(events, now).groupBy { it.first }.forEach { (name, ofApp) ->
+            var left: Long? = null
+            for ((_, from, to) in ofApp) {
+                if (to - from < SHORTEST_VISIT) continue
+                if (left == null || from - left > Limits.RETURN_MILLIS) opened.add(name to from)
+                left = to
             }
         }
-        return opened
+        return opened.sortedBy { it.second }
+    }
+
+    /**
+     * When each app was in front, as (package, from, to). Going from one screen
+     * of an app to the next leaves a tiny gap, which does not end the visit.
+     */
+    private fun visits(events: List<Triple<String, Int, Long>>, now: Long): List<Triple<String, Long, Long>> {
+        val since = LinkedHashMap<String, Long>()
+        val visits = mutableListOf<Triple<String, Long, Long>>()
+        val last = HashMap<String, Int>()
+        fun end(name: String, at: Long) {
+            val from = since.remove(name) ?: return
+            last[name] = visits.size
+            visits.add(Triple(name, from, at))
+        }
+        for ((name, type, time) in events) {
+            when (type) {
+                UsageEvents.Event.SCREEN_NON_INTERACTIVE -> since.keys.toList().forEach { end(it, time) }
+                UsageEvents.Event.ACTIVITY_RESUMED -> if (name !in since) {
+                    val previous = last[name]?.let { visits[it] }
+                    since[name] = if (previous != null && time - previous.third < SCREEN_CHANGE) {
+                        visits[last.getValue(name)] = Triple(name, 0L, 0L) // Goes on below.
+                        previous.second
+                    } else {
+                        time
+                    }
+                }
+                UsageEvents.Event.ACTIVITY_PAUSED -> end(name, time)
+            }
+        }
+        since.keys.toList().forEach { end(it, now) }
+        return visits
     }
 
     /** Minutes a day of one app on the earlier full days, or null when there are none. */

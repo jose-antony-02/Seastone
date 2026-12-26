@@ -54,8 +54,23 @@ class YourTimeTest {
                 Triple("android", SCREEN_NON_INTERACTIVE, at("2026-03-10T10:01")),
                 Triple("a", ACTIVITY_RESUMED, at("2026-03-10T11:00"))
             )
-        assertEquals(4, UsageHistory.openings(events).size)
+        assertEquals(4, UsageHistory.openings(events, at("2026-03-10T12:00")).size)
         assertEquals(4, days(events).last().apps.getValue("a").opens)
+    }
+
+    @Test fun aVisitUnderThreeSecondsIsNoOpeningAndHidesNoOther() {
+        // Blocked at 23:59:45, really opened 20 seconds later.
+        val events = use("a", "2026-03-09T23:59:45", "2026-03-09T23:59:46") +
+            use("a", "2026-03-10T00:00:05", "2026-03-10T00:01:00")
+        val opened = UsageHistory.openings(events, at("2026-03-10T12:00"))
+        assertEquals(listOf("a" to at("2026-03-10T00:00:05")), opened)
+        assertEquals(1, days(events).last().apps.getValue("a").opens)
+    }
+
+    @Test fun movingBetweenScreensOfAnAppIsOneVisit() {
+        val events = use("a", "2026-03-10T09:00:00", "2026-03-10T09:00:02") +
+            use("a", "2026-03-10T09:00:02", "2026-03-10T09:00:04")
+        assertEquals(1, UsageHistory.openings(events, at("2026-03-10T12:00")).size)
     }
 
     @Test fun usualIsTheAverageOfTheEarlierFullDays() {
