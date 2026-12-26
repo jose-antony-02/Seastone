@@ -26,7 +26,8 @@ object DeviceSignals {
             keyguardLocked = context.getSystemService(KeyguardManager::class.java).isKeyguardLocked,
             callInProgress = callInProgress(context),
             alarmRinging = alarmRinging(context),
-            ownScreenVisible = NightScreens.visible > 0
+            ownScreenVisible = NightScreens.visible > 0,
+            emergencyAccess = state.overrideEndsAt() != null
         )
 
     /** Ringing, on a call, or in a VoIP call: the audio mode covers them all. */
@@ -47,7 +48,9 @@ object DeviceSignals {
         return NightApps(
             ownPackage = context.packageName,
             alwaysAllowed = SYSTEM_PACKAGES + SystemLookups.get(context).dialers + keyboards,
-            clocks = clocks(context)
+            clocks = clocks(context),
+            emergencyOpen = Limits.get(context).emergencyApps() +
+                listOfNotNull(SystemLookups.get(context).launcher)
         )
     }
 

@@ -47,6 +47,7 @@ class JourneyTest {
     @Test fun focusModeFromStartToEnd() {
         val database = freshDatabase()
         database.addBlockedApp("com.bad")
+        emergencyApps("com.bad")
         state.setProtection(false)
         val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         main.javaClass.getDeclaredMethod("startFocusMode").apply { isAccessible = true }.invoke(main)
@@ -74,6 +75,7 @@ class JourneyTest {
 
     @Test fun aWholeNightWithARebootThenTheNextNight() {
         freshDatabase()
+        emergencyApps("com.game")
         state.setProtection(false)
         state.setNightSchedule(minuteFromNow(60), minuteFromNow(13 * 60))
         state.setNightEnabled(true)

@@ -17,6 +17,19 @@ interface FocusLog {
     fun discard()
 }
 
+/** What the daily limits add to the locks. */
+interface LockExtras {
+    fun anyLimits(): Boolean = false
+    /** An app has used up its allowance for today. */
+    fun anySealed(): Boolean = false
+    /** Counts one emergency use; false when today's are all gone. */
+    fun spendEmergencyUse(): Boolean = true
+    /** A lock has started, so first setup is over. */
+    fun lockStarted() = Unit
+
+    object None : LockExtras
+}
+
 /**
  * The single source of truth for what is locked right now. Everything is derived
  * from stored timestamps and the current time, so the answer stays right after
@@ -25,7 +38,8 @@ interface FocusLog {
 class FocusState(
     private val prefs: SharedPreferences,
     private val time: TimeSource,
-    private val log: FocusLog
+    private val log: FocusLog,
+    private val extras: LockExtras = LockExtras.None
 ) {
     private val focusMode = UntilTimestamp(prefs, KEY_FOCUS_END)
     private val session = UntilTimestamp(prefs, KEY_SESSION_END)
@@ -52,14 +66,23 @@ class FocusState(
         return if (jump > CLOCK_TOLERANCE) wall - jump else wall
     }
 
-    /** How far the clock is from network time, noted only while nothing is locked. */
-    private fun noteClock() {
+    /**
+     * How far the clock is from network time, noted only while nothing is locked.
+     * Once limits exist the note can only move towards network time, or moving
+     * the clock and starting a lock would win a new day.
+     */
+    fun noteClock() {
         if (isAnyLockActive()) return
+        val limited = extras.anyLimits()
         val network = time.network()
         if (network == null) {
-            prefs.edit().remove(KEY_CLOCK_BASE).apply()
-        } else {
-            prefs.edit().putLong(KEY_CLOCK_BASE, time.now() - network).apply()
+            if (!limited) prefs.edit().remove(KEY_CLOCK_BASE).apply()
+            return
+        }
+        val offset = time.now() - network
+        val anchored = limited && prefs.contains(KEY_CLOCK_BASE)
+        if (!anchored || offset < prefs.getLong(KEY_CLOCK_BASE, 0L)) {
+            prefs.edit().putLong(KEY_CLOCK_BASE, offset).apply()
         }
     }
 
@@ -72,13 +95,13 @@ class FocusState(
 
     /** Can always be turned on; cannot be turned off while anything is locked. */
     fun setProtection(enabled: Boolean): Boolean {
-        if (!enabled && protectionEnabled && isAnyLockActive()) return false
+        if (!enabled && isProtectingNow()) return false
         prefs.edit().putBoolean(KEY_PROTECT, enabled).apply()
         return true
     }
 
-    /** Protection also covers the 30 minute emergency pause. */
-    fun isProtectingNow(): Boolean = protectionEnabled && isAnyLockActive()
+    /** Protection covers locks, emergency access and apps sealed by a limit. */
+    fun isProtectingNow(): Boolean = protectionEnabled && (isAnyLockActive() || extras.anySealed())
 
     fun nextNightStart(): Long? = night.nextStart(now(), time.zone())
 
@@ -98,7 +121,7 @@ class FocusState(
     /** End of the timed session, or null when none is running. */
     fun sessionEndsAt(): Long? = session.activeUntil(now(), time.zone())
 
-    /** End of the emergency override, or null when blocking is not paused. */
+    /** End of emergency access, or null when it is not running. */
     fun overrideEndsAt(): Long? {
         val now = now()
         val from = prefs.getLong(KEY_OVERRIDE_FROM, 0L)
@@ -116,8 +139,8 @@ class FocusState(
 
     fun isLocked(): Boolean = lockedUntil() != null
 
-    /** True when blocked apps must be blocked at this moment. */
-    fun isBlockingNow(): Boolean = isLocked() && overrideEndsAt() == null
+    /** True while a lock blocks the chosen apps. Emergency access is decided per app. */
+    fun isBlockingNow(): Boolean = isLocked()
 
     val nightEnabled: Boolean get() = night.enabled
     val nightStartMinute: Int get() = night.startMinute
@@ -126,7 +149,7 @@ class FocusState(
     /** End of the current Night Lock (schedule or test), or null. */
     fun nightEndsAt(): Long? = night.activeUntil(now(), time.zone())
 
-    fun isNightBlockingNow(): Boolean = nightEndsAt() != null && overrideEndsAt() == null
+    fun isNightBlockingNow(): Boolean = nightEndsAt() != null
 
     /** Whether a schedule of these times would be locking at this moment. */
     fun nightWouldBeActive(start: Int, end: Int): Boolean =
@@ -144,6 +167,7 @@ class FocusState(
         if (nightEndsAt() != null) return false
         if (enabled) noteClock()
         night.saveEnabled(enabled)
+        if (enabled) extras.lockStarted()
         return true
     }
 
@@ -152,6 +176,7 @@ class FocusState(
         noteClock()
         prefs.edit().remove(KEY_OVERRIDE_FROM).remove(KEY_OVERRIDE_UNTIL).apply()
         night.beginTest(now())
+        extras.lockStarted()
         return true
     }
 
@@ -199,9 +224,9 @@ class FocusState(
 
     fun stopSession() = unlock(KEY_SESSION_END)
 
-    /** Pauses all blocking; it resumes by itself when the time is up. */
+    /** Opens the Emergency apps for a while, if a use is left today. */
     fun startOverride(minutes: Int = OVERRIDE_MINUTES): Boolean {
-        if (!isLocked() && nightEndsAt() == null) return false
+        if (!canUseEmergency() || !extras.spendEmergencyUse()) return false
         val now = now()
         prefs.edit()
             .putLong(KEY_OVERRIDE_FROM, now)
@@ -209,6 +234,10 @@ class FocusState(
             .apply()
         return true
     }
+
+    /** There is something to open, and emergency access is not already running. */
+    fun canUseEmergency(): Boolean =
+        overrideEndsAt() == null && (isAnyLockActive() || extras.anySealed())
 
     /** Tidies up after locks that have run out. Safe to call at any time. */
     fun reconcile() {
@@ -229,6 +258,7 @@ class FocusState(
             .apply()
         if (!log.isOpen()) log.begin(now())
         rememberLockEnd()
+        extras.lockStarted()
     }
 
     private fun unlock(key: String) {
@@ -299,7 +329,14 @@ class FocusState(
         fun get(context: Context, time: TimeSource = TimeSource.System): FocusState = FocusState(
             context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE),
             time,
-            AppDatabase.getInstance(context)
+            AppDatabase.getInstance(context),
+            object : LockExtras {
+                private val limits get() = Limits.get(context)
+                override fun anyLimits() = limits.limitedApps().isNotEmpty()
+                override fun anySealed() = limits.anySealed()
+                override fun spendEmergencyUse() = limits.spendEmergencyUse()
+                override fun lockStarted() = limits.finishSetup()
+            }
         )
     }
 }

@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:background="@color/accent">
+
+<LinearLayout 
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
     android:orientation="vertical"
     android:gravity="center"
     android:padding="32dp"
-    android:background="@color/accent">
+    >
 
     <ImageView
         android:layout_width="100dp"
@@ -19,7 +25,7 @@
         android:id="@+id/tvEmergencyTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Emergency Override"
+        android:text="Emergency access"
         android:textSize="32sp"
         android:textStyle="bold"
         android:textColor="@color/white"
@@ -43,13 +49,22 @@
         android:textSize="18sp"
         android:textColor="@color/white"
         android:gravity="center"
-        android:layout_marginBottom="48dp"/>
+        android:layout_marginBottom="16dp"/>
+
+    <TextView
+        android:id="@+id/tvEmergencyApps"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textSize="16sp"
+        android:textColor="@color/white"
+        android:gravity="center"
+        android:layout_marginBottom="32dp"/>
 
     <Button
         android:id="@+id/btnConfirmOverride"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Override Focus Mode"
+        android:text="Open emergency apps"
         android:textSize="18sp"
         android:padding="16dp"
         android:layout_marginBottom="16dp"
@@ -68,3 +83,4 @@
         style="?android:attr/borderlessButtonStyle"/>
 
 </LinearLayout>
+</ScrollView>

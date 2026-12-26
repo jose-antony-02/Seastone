@@ -10,7 +10,7 @@
 
     <item
         android:id="@+id/action_emergency"
-        android:title="Emergency Override"
+        android:title="Emergency access"
         app:showAsAction="never"/>
 
     <item

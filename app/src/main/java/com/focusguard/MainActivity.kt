@@ -167,8 +167,8 @@ class MainActivity : AppCompatActivity() {
                 btnStartBlocking.visibility = Button.GONE
             }
             overrideEnd != null -> {
-                tvStatus.text = "Status: Emergency override until ${controls.clockTime(overrideEnd)}"
-                btnStartBlocking.text = "Emergency Override Active"
+                tvStatus.text = "Status: Emergency apps open until ${controls.clockTime(overrideEnd)}"
+                btnStartBlocking.text = "Emergency Access On"
                 btnStartBlocking.isEnabled = false
             }
             focusEnd != null -> {
@@ -283,12 +283,10 @@ class MainActivity : AppCompatActivity() {
             }
             R.id.action_emergency -> {
                 val state = FocusState.get(this)
-                if ((state.focusEndsAt() != null || state.nightEndsAt() != null) &&
-                    state.overrideEndsAt() == null
-                ) {
+                if (state.canUseEmergency()) {
                     startActivity(Intent(this, com.focusguard.ui.EmergencyOverrideActivity::class.java))
                 } else {
-                    Toast.makeText(this, "Emergency override only available during Focus Mode or Night Lock", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Nothing is locked right now", Toast.LENGTH_SHORT).show()
                 }
                 true
             }

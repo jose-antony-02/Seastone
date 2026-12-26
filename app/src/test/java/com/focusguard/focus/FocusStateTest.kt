@@ -4,6 +4,7 @@ import android.content.Context
 import com.focusguard.MainActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -116,11 +117,12 @@ class FocusStateTest {
     @Test fun overridePausesForThirtyMinutesThenBlockingResumes() {
         state().startFocus()
         state().startOverride()
-        assertFalse(state().isBlockingNow())
-        assertTrue(state().isLocked())
+        assertNotNull(state().overrideEndsAt())
+        assertTrue("the lock itself stays on", state().isBlockingNow())
         time.forward(29)
-        assertFalse(state().isBlockingNow())
+        assertNotNull(state().overrideEndsAt())
         time.forward(1)
+        assertNull(state().overrideEndsAt())
         assertTrue(state().isBlockingNow())
     }
 
@@ -128,6 +130,7 @@ class FocusStateTest {
         state().startFocus()
         state().startOverride()
         time.forward(-10)
+        assertNull(state().overrideEndsAt())
         assertTrue(state().isBlockingNow())
     }
 

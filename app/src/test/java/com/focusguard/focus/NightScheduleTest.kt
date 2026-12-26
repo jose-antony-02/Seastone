@@ -142,10 +142,11 @@ class NightScheduleTest {
         enableAt()
         time.at("2026-03-10T23:00")
         assertTrue(state().startOverride())
-        assertFalse(state().isNightBlockingNow())
+        assertNotNull(state().overrideEndsAt())
         time.at("2026-03-10T23:29")
-        assertFalse(state().isNightBlockingNow())
+        assertNotNull(state().overrideEndsAt())
         time.at("2026-03-10T23:30")
+        assertNull(state().overrideEndsAt())
         assertTrue(state().isNightBlockingNow())
     }
 
@@ -183,7 +184,7 @@ class NightScheduleTest {
         assertTrue(state().isBlockingNow())
         assertTrue(state().isNightBlockingNow())
         state().startOverride()
-        assertFalse(state().isBlockingNow())
-        assertFalse(state().isNightBlockingNow())
+        assertNotNull(state().overrideEndsAt())
+        assertTrue("both locks stay on", state().isBlockingNow() && state().isNightBlockingNow())
     }
 }

@@ -72,7 +72,7 @@ class FocusWidget : AppWidgetProvider() {
             state.sessionEndsAt()?.let { "Session until ${clockTime(it)}" },
             state.nightEndsAt()?.let { "Night Lock until ${clockTime(it)}" },
             state.overrideEndsAt()?.takeIf { state.isAnyLockActive() }
-                ?.let { "Paused until ${clockTime(it)}" }
+                ?.let { "Emergency apps open until ${clockTime(it)}" }
         )
         val startHere = focusEnd == null && state.nightEndsAt() == null && canStart(context, state)
 

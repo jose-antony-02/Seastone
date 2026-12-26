@@ -127,10 +127,13 @@ class NightLockTest {
         assertTrue(!NightGuard.shared.isSuspended(android.os.SystemClock.elapsedRealtime()))
     }
 
-    @Test fun overrideStopsIt() {
+    @Test fun overrideOpensOnlyTheEmergencyApps() {
+        emergencyApps("com.maps")
         FocusState.get(context).startOverride()
-        open("com.android.settings")
+        open("com.maps")
         assertNull(startedScreen())
+        open("com.android.settings")
+        assertEquals(NightLockActivity::class.java.name, startedScreen())
     }
 
     @Test fun theScreenLocksAfterTwentySecondsIdle() {

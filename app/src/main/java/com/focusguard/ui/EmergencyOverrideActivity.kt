@@ -1,5 +1,6 @@
 package com.focusguard.ui
 
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.view.View
@@ -14,6 +15,7 @@ import com.focusguard.R
 import com.focusguard.data.AppDatabase
 import com.focusguard.focus.FocusController
 import com.focusguard.focus.FocusState
+import com.focusguard.focus.Limits
 import com.focusguard.focus.NightScreens
 
 class EmergencyOverrideActivity : AppCompatActivity() {
@@ -61,7 +63,29 @@ class EmergencyOverrideActivity : AppCompatActivity() {
 
         // The 60 second wait is longer than many screen timeouts.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        showWhatWillOpen()
         startWaitTimer()
+    }
+
+    private var somethingToOpen = false
+
+    private fun showWhatWillOpen() {
+        val limits = Limits.get(this)
+        val names = limits.emergencyApps().mapNotNull { name ->
+            try {
+                packageManager.getApplicationLabel(packageManager.getApplicationInfo(name, 0)).toString()
+            } catch (e: PackageManager.NameNotFoundException) {
+                null // No longer installed.
+            }
+        }.sorted()
+        val left = limits.emergencyUsesLeft()
+        somethingToOpen = names.isNotEmpty() && left > 0
+        findViewById<TextView>(R.id.tvEmergencyApps).text = when {
+            left <= 0 -> "No uses left today. Calls still work."
+            names.isEmpty() -> "Your Emergency apps list is empty. Calls still work."
+            else -> "These apps will open for 30 minutes:\n" + names.joinToString("\n") +
+                "\n\nEverything else stays closed.\nUses left today: $left"
+        }
     }
 
     override fun onStart() {
@@ -75,21 +99,21 @@ class EmergencyOverrideActivity : AppCompatActivity() {
     }
 
     private fun startWaitTimer() {
-        tvEmergencyMessage.text = "Please wait $WAIT_SECONDS seconds and think about why you need to use your phone...\n\nStay strong!"
+        tvEmergencyMessage.text = "Please wait $WAIT_SECONDS seconds and think about what you need."
 
         waitTimer = object : CountDownTimer((WAIT_SECONDS * 1000).toLong(), 1000) {
             override fun onTick(millisUntilFinished: Long) {
                 val secondsRemaining = (millisUntilFinished / 1000).toInt()
                 progressBar.progress = (WAIT_SECONDS - secondsRemaining)
-                tvEmergencyMessage.text = "Please wait $secondsRemaining seconds and think about why you need to use your phone...\n\nStay strong!"
+                tvEmergencyMessage.text = "Please wait $secondsRemaining seconds and think about what you need."
             }
 
             override fun onFinish() {
-                canOverride = true
+                canOverride = somethingToOpen
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                btnConfirmOverride.isEnabled = true
-                btnConfirmOverride.alpha = 1.0f
-                tvEmergencyMessage.text = "You can now proceed with the override, but remember why you started this focus session."
+                btnConfirmOverride.isEnabled = canOverride
+                btnConfirmOverride.alpha = if (canOverride) 1.0f else 0.5f
+                tvEmergencyMessage.text = "The wait is over."
                 progressBar.visibility = View.GONE
             }
         }.start()
@@ -99,7 +123,7 @@ class EmergencyOverrideActivity : AppCompatActivity() {
     }
 
     private fun performEmergencyOverride() {
-        // Pause blocking; it resumes by itself, so the monitor service stays up.
+        // Opens the Emergency apps only; it ends by itself.
         val state = FocusState.get(this)
         val started = state.startOverride()
         FocusController.refresh(this, state)
@@ -112,7 +136,8 @@ class EmergencyOverrideActivity : AppCompatActivity() {
             }
         }
 
-        Toast.makeText(this, "Emergency override activated for 30 minutes", Toast.LENGTH_LONG).show()
+        val message = if (started) "Emergency apps are open for 30 minutes" else "Nothing to open right now"
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         finish()
     }
 

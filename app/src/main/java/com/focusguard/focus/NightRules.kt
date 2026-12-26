@@ -10,13 +10,16 @@ data class NightSituation(
     val callInProgress: Boolean = false,
     val alarmRinging: Boolean = false,
     /** The Night Lock or emergency screen is the one showing. */
-    val ownScreenVisible: Boolean = false
+    val ownScreenVisible: Boolean = false,
+    val emergencyAccess: Boolean = false
 )
 
 data class NightApps(
     val ownPackage: String,
     val alwaysAllowed: Set<String>,
-    val clocks: Set<String>
+    val clocks: Set<String>,
+    /** What emergency access adds: the Emergency apps and the home screen to reach them. */
+    val emergencyOpen: Set<String> = emptySet()
 )
 
 enum class NightAction { ALLOW, SHOW_SCREEN, LOCK }
@@ -34,6 +37,7 @@ object NightRules {
                 if (now.ownScreenVisible) NightAction.ALLOW else NightAction.SHOW_SCREEN
             foreground in apps.alwaysAllowed -> NightAction.ALLOW
             now.alarmRinging && foreground in apps.clocks -> NightAction.ALLOW
+            now.emergencyAccess && foreground in apps.emergencyOpen -> NightAction.ALLOW
             else -> NightAction.SHOW_SCREEN
         }
     }

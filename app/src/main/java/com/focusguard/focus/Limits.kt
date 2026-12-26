@@ -1,6 +1,8 @@
 package com.focusguard.focus
 
+import android.content.Context
 import android.content.SharedPreferences
+import android.os.SystemClock
 import java.time.Instant
 import java.time.ZoneId
 
@@ -363,6 +365,26 @@ class Limits(private val prefs: SharedPreferences, private val clock: DayClock) 
 
     companion object {
         const val PREFS_NAME = "SeastoneLimits"
+
+        private var instance: Limits? = null
+        private var owner: Context? = null
+
+        /** One per process, so that the service and the screens count together. */
+        @Synchronized
+        fun get(context: Context): Limits {
+            val app = context.applicationContext
+            instance?.let { if (owner === app) return it }
+            val state by lazy { FocusState.get(app) }
+            val limits = Limits(app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE), object : DayClock {
+                override fun now() = state.now()
+                override fun zone() = TimeSource.System.zone()
+                override fun elapsed() = SystemClock.elapsedRealtime()
+            })
+            instance = limits
+            owner = app
+            limits.seedEmergencyApps { DefaultEmergencyApps.find(app) }
+            return limits
+        }
         const val MAX_EMERGENCY_USES = 3
         const val RETURN_MILLIS = 30_000L
         const val WARN_MILLIS = 5 * 60_000L

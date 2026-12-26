@@ -53,12 +53,23 @@ object Blocker {
             EMERGENCY + listOfNotNull(system.launcher, context.packageName, SYSTEM_UI)
     }
 
-    /** Whether [packageName] must be blocked now. */
+    /** Whether a lock keeps [packageName] closed now. */
     fun mustBlock(context: Context, state: FocusState, packageName: String): Boolean =
         state.isBlockingNow() &&
             AppDatabase.getInstance(context).isAppBlocked(packageName) &&
-            packageName !in neverBlocked(context) &&
-            !isRingingClock(context, packageName)
+            AppRules.decide(
+                AppSituation(
+                    alwaysOpen = isAlwaysOpen(context, packageName),
+                    locked = true,
+                    emergencyOpen = isOpenForEmergency(context, state, packageName)
+                )
+            ) == Verdict.LOCKED
+
+    fun isAlwaysOpen(context: Context, packageName: String): Boolean =
+        packageName in neverBlocked(context) || isRingingClock(context, packageName)
+
+    fun isOpenForEmergency(context: Context, state: FocusState, packageName: String): Boolean =
+        state.overrideEndsAt() != null && packageName in Limits.get(context).emergencyApps()
 
     /** A ringing alarm can always be switched off. */
     private fun isRingingClock(context: Context, packageName: String): Boolean =

@@ -39,6 +39,12 @@ fun FocusGuardAccessibilityService.open(packageName: String, className: String? 
     onAccessibilityEvent(event)
 }
 
+/** Puts apps on the Emergency apps list, as if chosen during first setup. */
+fun emergencyApps(vararg names: String) {
+    app.getSharedPreferences(com.focusguard.focus.Limits.PREFS_NAME, Context.MODE_PRIVATE)
+        .edit().putStringSet("emergency_apps", names.toSet()).commit()
+}
+
 /** Moves both the clock the app reads and any posted work. */
 fun advance(minutes: Long) {
     ShadowSystemClock.advanceBy(Duration.ofMinutes(minutes))

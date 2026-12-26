@@ -116,6 +116,7 @@ class BlockingTest {
     }
 
     @Test fun emergencyOverridePausesThenBlockingResumes() {
+        emergencyApps(BAD)
         startFocus()
         val application = shadowOf(RuntimeEnvironment.getApplication())
         while (application.nextStoppedService != null) Unit
