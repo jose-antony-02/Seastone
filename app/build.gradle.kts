@@ -4,15 +4,15 @@ plugins {
 }
 
 android {
-    namespace = "com.focusguard"
+    namespace = "com.joseantony.seastone"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.focusguard"
+        applicationId = "com.joseantony.seastone"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.2"
+        versionCode = 1
+        versionName = "1.0"
     }
 
     buildTypes {

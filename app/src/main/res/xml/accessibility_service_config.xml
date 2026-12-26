@@ -5,6 +5,6 @@
     android:accessibilityEventTypes="typeWindowStateChanged"
     android:accessibilityFlags="flagIncludeNotImportantViews"
     android:canRetrieveWindowContent="true"
-    android:settingsActivity="com.focusguard.MainActivity"
+    android:settingsActivity="com.joseantony.seastone.MainActivity"
     android:notificationTimeout="100"
     android:accessibilityFeedbackType="feedbackGeneric" />

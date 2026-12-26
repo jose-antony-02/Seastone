@@ -17,5 +17,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "FocusGuard"
+rootProject.name = "Seastone"
 include(":app")
