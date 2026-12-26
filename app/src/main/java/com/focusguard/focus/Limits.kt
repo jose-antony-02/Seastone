@@ -298,8 +298,10 @@ class Limits(private val prefs: SharedPreferences, private val clock: DayClock) 
         var passed = (elapsed - frontSeenAt).coerceIn(0, LONGEST_GAP_MILLIS)
         frontSeenAt = elapsed
         val record = record(name)
-        // Time before midnight belongs to yesterday.
-        passed = minOf(passed, (clock.now() - record.dayStart).coerceAtLeast(0))
+        // Time before midnight belongs to yesterday. A clock showing an earlier
+        // day than the record's has been set back, and the time still counts.
+        val sinceStart = clock.now() - record.dayStart
+        if (sinceStart >= 0) passed = minOf(passed, sinceStart)
         record.usage = record.usage.copy(usedMillis = record.usage.usedMillis + passed)
     }
 

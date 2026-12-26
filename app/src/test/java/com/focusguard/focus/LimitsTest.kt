@@ -145,6 +145,14 @@ class LimitsTest {
         assertEquals(Seal.TIME, limits.sealOf("a"))
     }
 
+    @Test fun timeStillCountsWithTheClockSetBackADay() {
+        limits.setLimit("a", Limit(minutes = 5))
+        use("a", MINUTE)
+        clock.now -= 24 * HOUR
+        use("a", 4 * MINUTE)
+        assertEquals(Seal.TIME, limits.sealOf("a"))
+    }
+
     @Test fun aClockLeftBehindNeverSealsForMoreThanADay() {
         limits.setLimit("a", Limit(minutes = 5))
         use("a", 5 * MINUTE)
