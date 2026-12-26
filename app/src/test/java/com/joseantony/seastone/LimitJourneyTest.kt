@@ -387,6 +387,21 @@ class LimitJourneyTest {
         compose.onNodeWithText("1 AWAKE\n2 SEALED").assertExists()
     }
 
+    @Test fun anOpenAppWithSetTimesSaysWhenItSeals() {
+        val today = java.time.Instant.ofEpochMilli(state.now()).atZone(java.time.ZoneId.systemDefault()).dayOfWeek
+        val inThreeDays = today.plus(3)
+        com.joseantony.seastone.focus.Seals.get(app).apply {
+            setTimes("com.video", com.joseantony.seastone.focus.SetTimes(21 * 60, 22 * 60, java.time.DayOfWeek.values().toSet()))
+            setTimes("com.maps", com.joseantony.seastone.focus.SetTimes(9 * 60, 10 * 60, setOf(inThreeDays)))
+        }
+        install("com.maps", "Maps")
+        install("com.video", "Videos")
+        grantRequiredPermissions()
+        Robolectric.buildActivity(MainActivity::class.java).setup()
+        stoneSays("com.video", "Seals " + com.joseantony.seastone.ui.Times.minuteOfDay(app, 21 * 60))
+        stoneSays("com.maps", "Seals " + com.joseantony.seastone.ui.SealText.dayName(inThreeDays))
+    }
+
     private fun stoneSays(name: String, note: String) {
         compose.onNodeWithTag("stone:$name").assert(hasText(note, substring = true))
     }

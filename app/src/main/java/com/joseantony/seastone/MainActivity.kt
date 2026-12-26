@@ -40,6 +40,9 @@ import com.joseantony.seastone.ui.SessionActivity
 import com.joseantony.seastone.ui.SettingsActivity
 import com.joseantony.seastone.ui.TimeActivity
 import com.joseantony.seastone.ui.TimeReport
+import com.joseantony.seastone.ui.SealText
+import java.time.Instant
+import java.time.ZoneId
 import com.joseantony.seastone.focus.UsageHistory
 import com.joseantony.seastone.ui.Times
 
@@ -60,6 +63,7 @@ class MainActivity : AppCompatActivity() {
         const val PREFS_NAME = "SeastonePrefs"
         /** Set by the widget: ask to seal everything. */
         const val EXTRA_SEAL_ALL = "seal_all"
+        private const val DAY_MILLIS = 24 * 60 * 60_000L
         private const val KEY_USAGE_OFFERED = "usage_access_offered"
         /** How often the time still to go is rewritten. */
         private const val TICK_MILLIS = 30_000L
@@ -204,12 +208,26 @@ class MainActivity : AppCompatActivity() {
             shut?.why == Shut.Why.OPENING -> sealed("Opens at midnight")
             shut != null -> sealed("Until ${Times.clock(this, shut.until!!)}")
             state.nightEndsAt() != null || state.sessionEndsAt() != null -> sealed("Sealed")
-            else -> limitStone(limits, packageName, name)
+            else -> limitStone(limits, packageName, name) ?: openStone(state, seals, packageName, name)
         }
     }
 
-    private fun limitStone(limits: Limits, packageName: String, name: String): AppStone {
-        val limit = limits.limitFor(packageName) ?: return AppStone(packageName, name, "Open")
+    /** An app with no rule holding it now: it may still have set times to come. */
+    private fun openStone(state: FocusState, seals: Seals, packageName: String, name: String): AppStone {
+        val now = state.now()
+        val zone = ZoneId.systemDefault()
+        val next = seals.plan(packageName).nextChange(now, zone)
+        val note = when {
+            next == null -> "Open"
+            next - now < DAY_MILLIS -> "Seals ${Times.clock(this, next)}"
+            else -> "Seals ${SealText.dayName(Instant.ofEpochMilli(next).atZone(zone).dayOfWeek)}"
+        }
+        return AppStone(packageName, name, note)
+    }
+
+    /** Null for an app without a daily limit. */
+    private fun limitStone(limits: Limits, packageName: String, name: String): AppStone? {
+        val limit = limits.limitFor(packageName) ?: return null
         if (limits.sealOf(packageName) != null) return AppStone(packageName, name, "Sealed", 1f, true)
         val usage = limits.usage(packageName)
         return when {
