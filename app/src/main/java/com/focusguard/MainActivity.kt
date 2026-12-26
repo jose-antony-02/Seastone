@@ -120,6 +120,7 @@ class MainActivity : AppCompatActivity() {
         btnSetTime.setOnClickListener { controls.pickResetTime() }
         btnEnableAdmin.setOnClickListener { Permissions.requestAdmin(this) }
         btnEnableAccessibility.setOnClickListener { Permissions.openAccessibility(this) }
+        findViewById<Button>(R.id.btnPhoneSaysNo).setOnClickListener { Permissions.showPhoneSaysNo(this) }
         btnStartBlocking.setOnClickListener { toggleBlocking() }
         findViewById<Button>(R.id.btnNightToggle).setOnClickListener { controls.toggleNightLock() }
         findViewById<Button>(R.id.btnNightTimes).setOnClickListener { controls.pickNightTimes() }
@@ -186,6 +187,8 @@ class MainActivity : AppCompatActivity() {
                 btnStartBlocking.isEnabled = true
             }
         }
+
+        findViewById<Button>(R.id.btnPhoneSaysNo).visibility = btnEnableAccessibility.visibility
 
         showNightLock(state)
 

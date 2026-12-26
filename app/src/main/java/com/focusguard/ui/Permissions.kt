@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
 import androidx.appcompat.app.AlertDialog
 import com.focusguard.AdminReceiver
@@ -22,7 +23,27 @@ object Permissions {
                 activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
             .setNegativeButton("Cancel", null)
+            .setNeutralButton(R.string.phone_says_no) { _, _ -> showPhoneSaysNo(activity) }
             .show()
+    }
+
+    /** Android blocks this switch for apps installed from outside a store. */
+    fun showPhoneSaysNo(activity: Activity) {
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.phone_says_no)
+            .setMessage(R.string.phone_says_no_steps)
+            .setPositiveButton(R.string.open_app_info) { _, _ -> openAppInfo(activity) }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    fun openAppInfo(activity: Activity) {
+        activity.startActivity(
+            Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", activity.packageName, null)
+            )
+        )
     }
 
     fun requestAdmin(activity: Activity) {

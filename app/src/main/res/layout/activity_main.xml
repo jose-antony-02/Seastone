@@ -142,6 +142,14 @@
             android:visibility="gone"/>
 
         <Button
+            android:id="@+id/btnPhoneSaysNo"
+            style="?android:attr/borderlessButtonStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/phone_says_no"
+            android:visibility="gone"/>
+
+        <Button
             android:id="@+id/btnStartBlocking"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
