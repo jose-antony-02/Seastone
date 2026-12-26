@@ -126,7 +126,7 @@ class LimitActivity : AppCompatActivity() {
     private fun averageText(): String {
         val average = UsageHistory.averageMinutes(this, target)
             ?: return "Allow Usage access in Settings to see how long you use it."
-        return "You use it about ${counted(average, "minute")} a day now. A limit well below that works best."
+        return usageAdvice(average)
     }
 
     private fun save() {
@@ -178,6 +178,17 @@ class LimitActivity : AppCompatActivity() {
             }
         }
     }
+}
+
+/** The shortest limit the minus and plus buttons give. */
+private const val SMALLEST_LIMIT_MINUTES = 5
+
+/** What the limit screen says about [minutes] a day of use now. */
+internal fun usageAdvice(minutes: Long): String {
+    val use = if (minutes < 1) "less than 1 minute" else "about ${counted(minutes, "minute")}"
+    // Advising a lower limit only helps when there is room below.
+    val advice = if (minutes > SMALLEST_LIMIT_MINUTES) " A limit well below that works best." else ""
+    return "You use it $use a day now.$advice"
 }
 
 @Composable
