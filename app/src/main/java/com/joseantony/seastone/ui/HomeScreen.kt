@@ -326,7 +326,11 @@ private fun NightBanner(night: String?, onClick: () -> Unit) {
 
 @Composable
 private fun AllSealedScreen(home: Home.AllSealed, actions: HomeActions) = Screen(Sea.Dark) {
-    Brand(Sea.Stone) { Link("Settings", actions.settings, Modifier.testTag("linkSettings"), Sea.Stone) }
+    Brand(Sea.Stone) {
+        // Adding only makes a seal stricter, so it stays possible.
+        Link("Add app", actions.addApp, Modifier.testTag("btnAddApp"), Sea.Stone)
+        Link("Settings", actions.settings, Modifier.testTag("linkSettings"), Sea.Stone)
+    }
     Headline("All sealed", 64, Sea.Stone, Modifier.padding(top = 12.dp))
     Label("UNTIL ${home.until.uppercase()}", display(64, Sea.Lime), Modifier.testTag("tvSealedUntil"))
     Spacer(Modifier.height(32.dp))

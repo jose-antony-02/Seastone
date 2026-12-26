@@ -41,6 +41,17 @@ class HomeScreenTest {
         assertEquals(listOf("week", "settings", "emergency", "app a"), done)
     }
 
+    @Test fun appsCanStillBeAddedWhileSealed() {
+        Robolectric.buildActivity(MainActivity::class.java).setup().visible().get().setContent {
+            HomeScreen(
+                Home.AllSealed("10 PM", "1 h", listOf("A"), false, true),
+                HomeActions(addApp = { done += "add" })
+            )
+        }
+        compose.tap("btnAddApp")
+        assertEquals(listOf("add"), done)
+    }
+
     @Test fun aTapOnlyExplainsAndAHoldSeals() {
         show()
         compose.tap("btnSealAll")
