@@ -21,6 +21,7 @@ import com.focusguard.R
 import com.focusguard.data.AppDatabase
 import com.focusguard.data.models.InstalledApp
 import com.focusguard.focus.Blocker
+import com.focusguard.focus.Limits
 
 class AppSelectionActivity : AppCompatActivity() {
 
@@ -51,13 +52,27 @@ class AppSelectionActivity : AppCompatActivity() {
         tvEmpty = findViewById(R.id.tvEmpty)
 
         recyclerView.layoutManager = LinearLayoutManager(this)
-        adapter = AppListAdapter(mutableListOf()) { app, isBlocked ->
-            updateAppStatus(app, isBlocked)
-        }
+        adapter = AppListAdapter(
+            mutableListOf(),
+            detail = { app -> Limits.get(this).limitFor(app.packageName)?.let { LimitText.of(it) } ?: app.packageName },
+            onLimit = { app ->
+                startActivity(
+                    Intent(this, LimitActivity::class.java)
+                        .putExtra(LimitActivity.EXTRA_PACKAGE, app.packageName)
+                )
+            },
+            onAppToggle = { app, isBlocked -> updateAppStatus(app, isBlocked) }
+        )
         recyclerView.adapter = adapter
 
         Log.d(TAG, "Starting to load apps...")
         loadApps()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // A limit may have changed on the screen we come back from.
+        adapter.notifyDataSetChanged()
     }
 
     private fun loadApps() {

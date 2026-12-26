@@ -3,6 +3,7 @@ package com.focusguard.ui
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.CheckBox
 import android.widget.ImageView
 import android.widget.TextView
@@ -12,6 +13,11 @@ import com.focusguard.data.models.InstalledApp
 
 class AppListAdapter(
     private var apps: MutableList<InstalledApp>,
+    private val checkLabel: String = "Block",
+    /** The line under the name. */
+    private val detail: (InstalledApp) -> String = { it.packageName },
+    /** Null hides the limit button. */
+    private val onLimit: ((InstalledApp) -> Unit)? = null,
     private val onAppToggle: (InstalledApp, Boolean) -> Unit
 ) : RecyclerView.Adapter<AppListAdapter.ViewHolder>() {
 
@@ -20,6 +26,7 @@ class AppListAdapter(
         val tvName: TextView = itemView.findViewById(R.id.tvAppName)
         val tvPackage: TextView = itemView.findViewById(R.id.tvPackageName)
         val cbBlock: CheckBox = itemView.findViewById(R.id.cbBlock)
+        val btnLimit: Button = itemView.findViewById(R.id.btnLimit)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -32,7 +39,10 @@ class AppListAdapter(
         val app = apps[position]
         holder.ivIcon.setImageDrawable(app.icon)
         holder.tvName.text = app.appName
-        holder.tvPackage.text = app.packageName
+        holder.tvPackage.text = detail(app)
+        holder.cbBlock.text = checkLabel
+        holder.btnLimit.visibility = if (onLimit == null) View.GONE else View.VISIBLE
+        holder.btnLimit.setOnClickListener { onLimit?.invoke(app) }
         // A recycled row still has the previous app's listener: detach it before
         // setting the tick, otherwise scrolling edits the block list.
         holder.cbBlock.setOnCheckedChangeListener(null)

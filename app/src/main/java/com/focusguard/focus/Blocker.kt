@@ -79,11 +79,14 @@ object Blocker {
         return try {
             val limits = Limits.get(context)
             val limit = limits.limitFor(packageName) ?: return Verdict.ALLOW
+            val seal = limits.sealOf(packageName)
+            // The first time a limit closes an app, first setup is over.
+            if (seal != null) limits.finishSetup()
             AppRules.decide(
                 AppSituation(
                     alwaysOpen = !canLimit(context, packageName) || isRingingClock(context, packageName),
                     emergencyOpen = isOpenForEmergency(context, state, packageName),
-                    seal = limits.sealOf(packageName),
+                    seal = seal,
                     needsPause = limit.pause && !limits.isSameVisit(packageName),
                     callInProgress = DeviceSignals.callInProgress(context)
                 )

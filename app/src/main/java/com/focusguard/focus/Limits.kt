@@ -73,7 +73,6 @@ class Limits(private val prefs: SharedPreferences, private val clock: DayClock) 
             edit.putString(PENDING + packageName, "${write(wanted)}$SEPARATOR${deadline.at}$SEPARATOR${deadline.stuckSince}")
         }
         edit.apply()
-        finishSetup()
     }
 
     @Synchronized

@@ -1,5 +1,6 @@
 package com.focusguard.ui
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.MenuItem
 import android.widget.Button
@@ -25,7 +26,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private val protectionChanged = CompoundButton.OnCheckedChangeListener { _, checked ->
         if (!FocusState.get(this).setProtection(checked)) {
-            Toast.makeText(this, "Protection cannot be turned off during a lock", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Protection stays on while something is closed", Toast.LENGTH_LONG).show()
         }
         render()
     }
@@ -38,6 +39,7 @@ class SettingsActivity : AppCompatActivity() {
 
         findViewById<TextView>(R.id.tvProtectionHelp).text = LockSetup.PROTECTION_EXPLANATION
         onClick(R.id.btnResetTime) { controls.pickResetTime() }
+        onClick(R.id.btnEmergencyApps) { startActivity(Intent(this, EmergencyAppsActivity::class.java)) }
         onClick(R.id.btnSettingsNightToggle) { controls.toggleNightLock() }
         onClick(R.id.btnSettingsNightTimes) { controls.pickNightTimes() }
         onClick(R.id.btnPermAccessibility) { Permissions.openAccessibility(this) }
@@ -83,7 +85,7 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<SwitchCompat>(R.id.switchProtection).apply {
             setOnCheckedChangeListener(null)
             isChecked = state.protectionEnabled
-            isEnabled = !(state.protectionEnabled && state.isAnyLockActive())
+            isEnabled = !state.isProtectingNow()
             setOnCheckedChangeListener(protectionChanged)
         }
 

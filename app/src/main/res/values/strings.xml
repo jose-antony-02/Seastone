@@ -3,7 +3,7 @@
     <string name="app_name">FocusGuard</string>
     <string name="channel_name">FocusGuard Service</string>
     <string name="channel_description">Monitors app usage to enforce focus mode</string>
-    <string name="accessibility_service_description">FocusGuard sees which app is in front so that it can block the apps you chose and run Night Lock. If you turn on protection, during a lock it also reads the text of Settings and uninstall screens, to recognise the pages that would switch FocusGuard off. Nothing is stored or sent anywhere.</string>
+    <string name="accessibility_service_description">FocusGuard sees which app is in front so that it can block the apps you chose, time apps with a daily limit and run Night Lock. If you turn on protection, during a lock or while a limit keeps an app closed it also reads the text of Settings and uninstall screens, to recognise the pages that would switch FocusGuard off. Nothing is stored or sent anywhere.</string>
     <string name="night_lock">Night Lock</string>
     <string name="night_call">Call</string>
     <string name="night_emergency">Emergency access</string>
@@ -20,4 +20,19 @@
     <string name="pause_never_mind">Never mind</string>
     <string name="pause_open">Open</string>
     <string name="seal_emergency">Emergency access</string>
+    <string name="limit_button">Limit</string>
+    <string name="limit_minutes">Minutes a day</string>
+    <string name="limit_opens">Times you can open it a day</string>
+    <string name="limit_none_hint">Leave empty for no limit</string>
+    <string name="limit_pause">Pause first (wait 10 seconds)</string>
+    <string name="limit_help">Stricter changes start now. Easier changes start at midnight.</string>
+    <string name="limit_save">Save</string>
+    <string name="limit_cancel">Cancel the change for tomorrow</string>
+    <string name="emergency_apps_setup">Emergency access opens only these apps. Choose them now. Later, new ones start the next day. Tap Done when you are happy.</string>
+    <string name="emergency_apps_later">Emergency access opens only these apps. A new app starts tomorrow. Taking one off works at once. Calls always work.</string>
+    <string name="emergency_apps_done">Done</string>
+    <string name="settings_emergency_apps">Emergency apps</string>
+    <string name="phone_says_no">My phone says no</string>
+    <string name="open_app_info">Open App info</string>
+    <string name="phone_says_no_steps">If your phone will not let you switch FocusGuard on:\n\n1. Tap Open App info.\n2. Tap the three dots at the top.\n3. Tap Allow restricted settings.\n4. Come back and switch it on.</string>
 </resources>

@@ -9,6 +9,8 @@
         android:orientation="vertical"
         android:padding="20dp">
 
+        <Button android:id="@+id/btnEmergencyApps" style="@style/SettingsButton" android:text="@string/settings_emergency_apps"/>
+
         <TextView android:id="@+id/tvResetTime" style="@style/SettingsLabel"/>
         <Button android:id="@+id/btnResetTime" style="@style/SettingsButton" android:text="@string/settings_change_reset"/>
 
