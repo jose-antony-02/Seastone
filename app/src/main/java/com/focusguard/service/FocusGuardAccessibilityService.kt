@@ -31,6 +31,7 @@ import com.focusguard.focus.NightRules
 import com.focusguard.focus.NightScreens
 import com.focusguard.focus.ScreenInfo
 import com.focusguard.focus.TamperRules
+import com.focusguard.focus.UsageHistory
 import com.focusguard.focus.Verdict
 import com.focusguard.ui.PauseActivity
 import java.util.concurrent.Executor
@@ -67,6 +68,7 @@ class FocusGuardAccessibilityService : AccessibilityService() {
     private val tick = object : Runnable {
         override fun run() {
             watchAlarms()
+            noteWatching()
             val watching = getSystemService(PowerManager::class.java).isInteractive &&
                 !getSystemService(KeyguardManager::class.java).isKeyguardLocked
             // A dark or locked screen is not use.
@@ -83,6 +85,16 @@ class FocusGuardAccessibilityService : AccessibilityService() {
     }
 
     private val limits get() = Limits.get(this)
+    private var missedTimeAdded = false
+    private var lastMarkedAt = 0L
+
+    /** Records that limits are being watched, so that only real gaps get filled in. */
+    private fun noteWatching() {
+        val now = SystemClock.elapsedRealtime()
+        if (!missedTimeAdded || now - lastMarkedAt < IDLE_LOOK_MILLIS) return
+        lastMarkedAt = now
+        limits.markCounted()
+    }
     private var lastLookAt = 0L
     private val pauseGate = BlockGate()
 
@@ -175,6 +187,14 @@ class FocusGuardAccessibilityService : AccessibilityService() {
                 ContextCompat.RECEIVER_NOT_EXPORTED
             )
             receiverRegistered = true
+        }
+        queryExecutor.execute {
+            try {
+                UsageHistory.addMissedTime(this, limits, FocusState.get(this))
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "Could not read the usage records", e)
+            }
+            onMain { missedTimeAdded = true }
         }
         handler.removeCallbacks(tick)
         handler.post(tick)
