@@ -83,7 +83,12 @@ class EmergencyOverrideActivity : AppCompatActivity() {
     private fun plan(): EmergencyPlan {
         val limits = Limits.get(this)
         val emergency = limits.emergencyApps()
-        val sealed = Blocker.yourApps(this) - emergency
+        // Night seal shuts everything; otherwise name only what is shut now.
+        val state = FocusState.get(this)
+        val night = state.nightEndsAt() != null
+        val sealed = (Blocker.yourApps(this) - emergency).filter {
+            night || Blocker.mustBlock(this, state, it) || Blocker.canLimit(this, it) && limits.sealOf(it) != null
+        }.toSet()
         return EmergencyPlan(names(emergency), names(sealed), limits.emergencyUsesLeft())
     }
 
