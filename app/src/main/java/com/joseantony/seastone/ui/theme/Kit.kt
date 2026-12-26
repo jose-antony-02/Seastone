@@ -237,12 +237,15 @@ private fun SystemBars(light: Boolean) {
 /** The logo and name at the top of a screen, with room for links on the right. */
 @Composable
 fun Brand(color: Color = Sea.Dark, links: @Composable () -> Unit = {}) {
+    // With very large text the links go on their own line, so no word is broken.
+    val large = largeText()
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         StoneMark(36.dp)
         Spacer(Modifier.width(10.dp))
         Label("Seastone", body(18, color, FontWeight.Bold), Modifier.weight(1f))
-        links()
+        if (!large) links()
     }
+    if (large) Row(Modifier.fillMaxWidth()) { links() }
 }
 
 /** A word that can be tapped, big enough to hit. */

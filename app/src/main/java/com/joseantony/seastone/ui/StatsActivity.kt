@@ -150,10 +150,10 @@ private fun Wall(days: List<UsageHistory.Day>) {
             ) {
                 val filled = stones[index]
                 // 0.866 is the width of a pointed-top hexagon for its height.
-                Canvas(Modifier.fillMaxWidth().aspectRatio(0.866f / (1 + (height - 1) * 0.76f))) {
+                Canvas(Modifier.fillMaxWidth().aspectRatio(0.866f / (1 + (height - 1)))) {
                     val stone = androidx.compose.ui.geometry.Size(size.width, size.width / 0.866f)
                     for (level in 0 until height) {
-                        val top = size.height - stone.height - level * stone.height * 0.76f
+                        val top = size.height - stone.height - level * stone.height
                         drawContext.transform.translate(0f, top)
                         val path = hexPath(stone, 0.75.dp.toPx())
                         if (filled != null && level < filled) {
