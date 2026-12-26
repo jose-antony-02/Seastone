@@ -9,11 +9,8 @@ import com.joseantony.seastone.ui.EmergencyAppsActivity
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.ApplicationInfo
-import android.content.pm.PackageInfo
 import android.app.usage.UsageEvents
 import android.provider.Settings
-import android.widget.TextView
 import com.joseantony.seastone.focus.FocusState
 import com.joseantony.seastone.focus.Limit
 import com.joseantony.seastone.focus.Limits

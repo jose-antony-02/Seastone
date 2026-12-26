@@ -125,9 +125,4 @@ class NotificationHelper(private val context: Context) {
         // Seen even where notifications were not allowed.
         Toast.makeText(context, "$left left for $name", Toast.LENGTH_LONG).show()
     }
-
-    fun cancelNotification(notificationId: Int) {
-        val notificationManager = context.getSystemService(NotificationManager::class.java)
-        notificationManager.cancel(notificationId)
-    }
 }

@@ -94,10 +94,6 @@ class AppDatabase private constructor(private val context: Context) : FocusLog {
         return prefs.getStringSet(KEY_ALLOWED_APPS, defaultAllowedApps) ?: defaultAllowedApps
     }
 
-    fun setAllowedApps(apps: Set<String>) {
-        prefs.edit().putStringSet(KEY_ALLOWED_APPS, apps).apply()
-    }
-
     fun isAppBlocked(packageName: String): Boolean {
         val blocked = getBlockedApps()
         val allowed = getAllowedApps()

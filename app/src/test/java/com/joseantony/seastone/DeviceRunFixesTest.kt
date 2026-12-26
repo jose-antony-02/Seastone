@@ -12,7 +12,6 @@ import android.net.Uri
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
-import android.widget.TextView
 import com.joseantony.seastone.data.AppDatabase
 import com.joseantony.seastone.data.models.InstalledApp
 import com.joseantony.seastone.focus.Blocker

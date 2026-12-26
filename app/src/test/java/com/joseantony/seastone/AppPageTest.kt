@@ -1,7 +1,5 @@
 package com.joseantony.seastone
 
-import android.app.AlertDialog
-import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
@@ -10,12 +8,10 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import com.joseantony.seastone.focus.Choice
 import com.joseantony.seastone.focus.FocusState
-import com.joseantony.seastone.focus.Limit
 import com.joseantony.seastone.focus.Limits
 import com.joseantony.seastone.focus.Seals
 import com.joseantony.seastone.focus.Shut
 import com.joseantony.seastone.ui.AppActivity
-import com.joseantony.seastone.ui.AppSelectionActivity
 import com.joseantony.seastone.ui.EmergencyAppsActivity
 import com.joseantony.seastone.ui.LimitActivity
 import com.joseantony.seastone.ui.SealText

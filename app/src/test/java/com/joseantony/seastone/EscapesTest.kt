@@ -5,7 +5,6 @@ import android.content.Intent
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.assertIsOn
-import android.widget.FrameLayout
 import android.widget.TextView
 import com.joseantony.seastone.data.AppDatabase
 import com.joseantony.seastone.focus.Seals

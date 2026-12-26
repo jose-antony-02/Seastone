@@ -1,19 +1,16 @@
 package com.joseantony.seastone
 
 import android.accessibilityservice.AccessibilityService
-import android.app.AlarmManager
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
 import android.os.Process
-import android.view.View
 import android.view.accessibility.AccessibilityEvent
 import com.joseantony.seastone.data.AppDatabase
 import com.joseantony.seastone.service.SeastoneAccessibilityService
 import com.joseantony.seastone.ui.EmergencyOverrideActivity
 import com.joseantony.seastone.ui.SessionActivity
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Before
