@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.joseantony.seastone.data.AppDatabase
+import com.joseantony.seastone.focus.Blocker
 import com.joseantony.seastone.focus.DeviceSignals
 import com.joseantony.seastone.focus.FocusController
 import com.joseantony.seastone.focus.FocusState
@@ -139,7 +140,17 @@ class MainActivity : AppCompatActivity() {
                 timer = session != null, emergency = emergency
             )
             else -> Home.Stones(
-                names.map { (packageName, name) -> stone(limits, packageName, name) },
+                names.map { (packageName, name) ->
+                    // Emergency access opens some apps; a seal still holds the others.
+                    when {
+                        override == null -> stone(limits, packageName, name)
+                        Blocker.isOpenForEmergency(this, state, packageName) ->
+                            AppStone(packageName, name, "Open now")
+                        night != null || Blocker.mustBlock(this, state, packageName) ->
+                            AppStone(packageName, name, "Sealed", 1f, true)
+                        else -> stone(limits, packageName, name)
+                    }
+                },
                 Times.clock(this, state.nextResetAt()),
                 if (state.nightEnabled) {
                     "${Times.minuteOfDay(this, state.nightStartMinute)} to " +

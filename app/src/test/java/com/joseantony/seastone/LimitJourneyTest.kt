@@ -9,7 +9,9 @@ import android.provider.AlarmClock
 import android.content.IntentFilter
 import android.os.SystemClock
 import android.content.Context
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -356,6 +358,32 @@ class LimitJourneyTest {
         state.startFocus()
         Robolectric.buildActivity(MainActivity::class.java).setup()
         compose.onNodeWithText("Videos").assertExists()
+    }
+
+    @Test fun duringEmergencyAccessTheHomeScreenSaysWhatIsOpen() {
+        install("com.maps", "Maps")
+        install("com.video", "Videos")
+        install("com.bad", "Games")
+        grantRequiredPermissions()
+        emergencyApps("com.maps")
+        // Used up, so it would read "Sealed" without emergency access.
+        limits.setLimit("com.maps", Limit(opens = 1))
+        use("com.maps", 2)
+        service.open("com.other")
+        advance(2)
+        limits.setLimit("com.video", Limit(minutes = 30))
+        database.addBlockedApp("com.bad")
+        state.startFocus()
+        assertTrue(state.startOverride())
+        Robolectric.buildActivity(MainActivity::class.java).setup()
+        stoneSays("com.maps", "Open now")
+        stoneSays("com.video", "Sealed")
+        stoneSays("com.bad", "Sealed")
+        compose.onNodeWithText("1 AWAKE\n2 SEALED").assertExists()
+    }
+
+    private fun stoneSays(name: String, note: String) {
+        compose.onNodeWithTag("stone:$name").assert(hasText(note, substring = true))
     }
 
     private fun install(name: String, label: String) {
