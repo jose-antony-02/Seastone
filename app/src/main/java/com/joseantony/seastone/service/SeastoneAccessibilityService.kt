@@ -356,7 +356,8 @@ class SeastoneAccessibilityService : AccessibilityService() {
         if (!state.isProtectingNow() || now - lastGuardedAt < GUARD_COOLDOWN_MILLIS) return
         lastGuardedAt = now
         performGlobalAction(GLOBAL_ACTION_HOME)
-        Toast.makeText(this, "Seastone is protected until the lock ends", Toast.LENGTH_LONG).show()
+        val during = if (state.nightEndsAt() != null) "Night seal is on" else "an app is sealed"
+        Toast.makeText(this, "Seastone is protected while $during", Toast.LENGTH_LONG).show()
     }
 
     /** Replaceable in tests, which cannot build a window's contents. */
