@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import org.junit.Rule
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -23,7 +24,6 @@ import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
 import android.media.AudioManager
-import android.widget.TextView
 import com.joseantony.seastone.data.AppDatabase
 import com.joseantony.seastone.focus.FocusState
 import com.joseantony.seastone.focus.Limit
@@ -299,13 +299,13 @@ class LimitJourneyTest {
 
     @Test fun theSealedScreenSaysWhatHappened() {
         limits.setLimit("com.video", Limit(minutes = 30))
-        val screen = Robolectric.buildActivity(
+        Robolectric.buildActivity(
             BlockActivity::class.java,
             Intent().setComponent(ComponentName(app, BlockActivity::class.java))
                 .putExtra("blocked_package", "com.video").putExtra("reason", "SEALED_TIME")
         ).setup().get()
-        val text = screen.findViewById<TextView>(R.id.tvBlockedMessage).text.toString()
-        assertTrue(text, "You used your 30 minutes. It opens again at midnight." in text)
-        assertTrue(text, "Emergency access does not open this app." in text)
+        compose.onNodeWithText("COM.VIDEO HAS NO POWER UNTIL MIDNIGHT").assertExists()
+        compose.onNodeWithText("You used all 30 minutes today.").assertExists()
+        compose.onNodeWithText("No emergency access for this app").assertExists()
     }
 }

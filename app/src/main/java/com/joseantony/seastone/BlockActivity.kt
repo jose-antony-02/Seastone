@@ -4,28 +4,58 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.View
-import android.widget.Button
-import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
+import com.joseantony.seastone.focus.FocusState
 import com.joseantony.seastone.focus.Limits
 import com.joseantony.seastone.focus.Verdict
 import com.joseantony.seastone.focus.counted
 import com.joseantony.seastone.ui.EmergencyOverrideActivity
+import com.joseantony.seastone.ui.Times
+import com.joseantony.seastone.ui.theme.BigButton
+import com.joseantony.seastone.ui.theme.HEX_WIDTH
+import com.joseantony.seastone.ui.theme.Headline
+import com.joseantony.seastone.ui.theme.Label
+import com.joseantony.seastone.ui.theme.Screen
+import com.joseantony.seastone.ui.theme.Sea
+import com.joseantony.seastone.ui.theme.body
+import com.joseantony.seastone.ui.theme.display
+import com.joseantony.seastone.ui.theme.hexPath
+
+/** What the block screen says. */
+data class Blocked(
+    val headline: String,
+    val detail: String,
+    /** Null hides the button. */
+    val note: String,
+    val emergency: Boolean = false
+)
 
 class BlockActivity : AppCompatActivity() {
 
-    private lateinit var tvBlockedMessage: TextView
-    private lateinit var btnGoBack: Button
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_block)
-
-        tvBlockedMessage = findViewById(R.id.tvBlockedMessage)
-        btnGoBack = findViewById(R.id.btnGoBack)
 
         val blockedPackage = intent.getStringExtra("blocked_package") ?: "Unknown App"
         val appName = try {
@@ -39,21 +69,18 @@ class BlockActivity : AppCompatActivity() {
         val reason = intent.getStringExtra("reason")
             ?.let { name -> Verdict.values().firstOrNull { it.name == name } } ?: Verdict.LOCKED
         val sealed = reason == Verdict.SEALED_TIME || reason == Verdict.SEALED_OPENS
-        tvBlockedMessage.text = if (sealed) {
-            sealedMessage(blockedPackage, appName, reason)
-        } else {
-            "Stay focused!\n\n$appName is blocked during focus time."
+        val content = if (sealed) sealedContent(blockedPackage, appName, reason) else lockedContent(appName)
+        setContent {
+            BlockScreen(content, ::goToHomeScreen) {
+                startActivity(Intent(this, EmergencyOverrideActivity::class.java))
+            }
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = goToHomeScreen()
         })
 
-        btnGoBack.setOnClickListener {
-            goToHomeScreen()
-        }
-
-        // Auto-close after 3 seconds
+        // Auto-close after 3 seconds, or 8 when there is more to read.
         handler.postDelayed({
             if (!isFinishing) {
                 goToHomeScreen()
@@ -61,27 +88,28 @@ class BlockActivity : AppCompatActivity() {
         }, if (sealed) 8000L else 3000L)
     }
 
-    private fun sealedMessage(packageName: String, appName: String, reason: Verdict): String {
+    private fun lockedContent(appName: String): Blocked {
+        val state = FocusState.get(this)
+        val end = state.focusEndsAt() ?: state.sessionEndsAt()
+        val until = end?.let { " until ${Times.clock(this, it)}" }.orEmpty()
+        return Blocked("$appName has no power$until", "You sealed it.", "No stop button. Calls still work.")
+    }
+
+    private fun sealedContent(packageName: String, appName: String, reason: Verdict): Blocked {
         val limits = Limits.get(this)
         val used = if (reason == Verdict.SEALED_TIME) {
-            "You used your ${counted(limits.limitFor(packageName)?.minutes ?: 0, "minute")}."
+            "You used all ${counted(limits.limitFor(packageName)?.minutes ?: 0, "minute")} today."
         } else {
             "You opened it ${counted(limits.usage(packageName).opens, "time")} today."
         }
         val inList = packageName in limits.emergencyApps()
-        val button = findViewById<Button>(R.id.btnBlockEmergency)
-        if (inList && limits.emergencyUsesLeft() > 0) {
-            button.visibility = View.VISIBLE
-            button.setOnClickListener {
-                startActivity(Intent(this, EmergencyOverrideActivity::class.java))
-            }
+        val canOpen = inList && limits.emergencyUsesLeft() > 0
+        val note = when {
+            !inList -> "No emergency access for this app"
+            canOpen -> "Emergency access can open it"
+            else -> "No emergency uses are left today"
         }
-        val emergency = when {
-            !inList -> "Emergency access does not open this app."
-            limits.emergencyUsesLeft() > 0 -> "Emergency access can open it."
-            else -> "No emergency uses are left today."
-        }
-        return "$appName\n\n$used It opens again at midnight.\n\n$emergency"
+        return Blocked("$appName has no power until midnight", used, note, canOpen)
     }
 
     private fun goToHomeScreen() {
@@ -101,5 +129,59 @@ class BlockActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         handler.removeCallbacksAndMessages(null)
+    }
+}
+
+@Composable
+fun BlockScreen(content: Blocked, onBack: () -> Unit, onEmergency: () -> Unit) = Screen(Sea.Dark) {
+    BigSealedStone()
+    Spacer(Modifier.height(24.dp))
+    Headline(content.headline, 36, Sea.Stone)
+    Label(content.detail, body(18, Sea.Stone), Modifier.padding(top = 20.dp))
+    Spacer(Modifier.weight(1f))
+    Spacer(Modifier.height(24.dp))
+    BigButton("Go back", Sea.Lime, Sea.Dark, onBack, Modifier.testTag("btnGoBack"))
+    if (content.emergency) {
+        Spacer(Modifier.height(12.dp))
+        BigButton(
+            "Emergency", Sea.DarkStone, Sea.Stone, onEmergency,
+            Modifier.testTag("btnBlockEmergency")
+        )
+    }
+    Label(
+        content.note, body(15, Sea.Quiet),
+        Modifier.fillMaxWidth().padding(top = 16.dp), TextAlign.Center
+    )
+}
+
+/** The cut stone with SEALED across it. */
+@Composable
+private fun BigSealedStone() {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 8.dp), contentAlignment = Alignment.Center) {
+        val outer = min(maxWidth / HEX_WIDTH, 196.dp)
+        Box(
+            Modifier.size(outer * HEX_WIDTH, outer * 2).drawBehind {
+                drawPath(hexPath(size), Sea.Raised)
+                val inner = hexPath(size, size.height * 0.085f)
+                drawPath(inner, Sea.Lime)
+                val c = center
+                val r = size.height / 2 - size.height * 0.085f
+                val half = r * HEX_WIDTH / 2
+                fun face(color: Color, vararg points: Pair<Float, Float>) = drawPath(Path().apply {
+                    moveTo(c.x, c.y)
+                    points.forEach { lineTo(c.x + it.first, c.y + it.second) }
+                    close()
+                }, color)
+                face(Color(0xFFD9FF70), 0f to -r, -half to -r / 2)
+                face(Color(0xFFA9D336), half to r / 2, 0f to r, -half to r / 2)
+            },
+            contentAlignment = Alignment.Center
+        ) {
+            Label(
+                "SEALED", display((outer.value * 0.55f).toInt(), Sea.Dark, lineHeight = 1f),
+                // The headline below says the same in words.
+                Modifier.clearAndSetSemantics { }
+            )
+        }
     }
 }

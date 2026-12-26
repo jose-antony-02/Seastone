@@ -17,7 +17,6 @@
     <string name="settings_change_reset">Change reset time</string>
     <string name="settings_protect">Protect Seastone during locks</string>
     <string name="accessibility_service_summary">Blocks the apps you chose</string>
-    <string name="seal_emergency">Emergency access</string>
     <string name="limit_button">Limit</string>
     <string name="limit_minutes">Minutes a day</string>
     <string name="limit_opens">Times you can open it a day</string>
