@@ -148,7 +148,7 @@ class AppSelectionActivity : AppCompatActivity() {
             val note = when {
                 pending != null && pending.limit.isNone -> "Limit ends tomorrow"
                 limit != null -> LimitText.of(limit)
-                else -> averages?.let { "About ${Times.duration((it[app.packageName] ?: 0L) * 60_000)} a day" }
+                else -> averages?.let { dailyUse(it[app.packageName] ?: 0L) }
             }
             PickRow(app.packageName, app.appName, note, app.packageName in blocked)
         }
@@ -192,6 +192,12 @@ class AppSelectionActivity : AppCompatActivity() {
     private companion object {
         const val LOCKED_MESSAGE = "Apps can't be removed while something is sealed"
     }
+}
+
+/** How long an app is used, from the whole minutes a day. */
+internal fun dailyUse(minutes: Long): String {
+    val time = Times.duration(minutes * 60_000)
+    return if (minutes < 1) "${time.replaceFirstChar { it.uppercase() }} a day" else "About $time a day"
 }
 
 @Composable
