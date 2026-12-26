@@ -82,7 +82,7 @@ Tap the **Night seal** bar at the bottom of the home screen. There you can switc
 
 Tap **See your time for each app**. It needs **Usage access**.
 
-- The first time each day, Seastone asks you to **guess** your time before it shows the real one. You can skip it.
+- Once a day, when today's time on your apps reaches 15 minutes, Seastone asks you to **guess** it before it shows the real one. Until you answer or skip, the home screen hides the total.
 - You see today's minutes and openings for each of your apps, how that compares with usual, and the other apps you used most.
 - **See the last 7 days** shows one stone for every 30 minutes. Tap a day to see its apps. Android only keeps a few days of records, so some days may show a dash.
 

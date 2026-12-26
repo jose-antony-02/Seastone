@@ -31,7 +31,7 @@ Words on screen and in code differ a little: **Night seal** is Night Lock, a **s
 - **Emergency access** is a 60 second wait, then 30 minutes, at most 3 times a day. It opens **only the Emergency apps** (and, at night, the home screen to reach them). Calls never count and are never limited.
 - **Emergency apps** (Settings) start as the phone's gallery, email, maps and messages apps, where found. Browsers are never picked automatically. During first setup an app is added at once. First setup ends for good at the first of: **Done** on that screen, a seal, timer or night starting outside the first walk through the picked apps, or a seal or limit first closing an app.
 - **App list** shows every app with a launcher icon, plus anything already picked, most used first when Usage access is allowed. Seastone, phone, contacts, camera, Settings, the home screen, keyboards and emergency apps cannot be picked. A clock app opens while its alarm rings. The Google app can be sealed. A sealed app cannot be removed from the list.
-- **Your time** reads Android's usage events off the main thread. Coming back within 30 seconds is the same opening. "Usual" is the average of the earlier full days (up to 7) that the phone still has records for; within 5 minutes is "Same as usual". Other apps are the top 5 with a launcher icon.
+- **Your time** reads Android's usage events off the main thread. A visit under 3 seconds is not an opening (the daily limit's own count is unchanged); coming back within 30 seconds is the same opening. A shutdown ends a visit, and a startup with no shutdown (flat battery) ends it at the last recorded event. The guess is asked once a day from 15 minutes, and home hides the total until then. "Usual" is the average of the earlier full days (up to 7) that the phone still has records for; within 5 minutes is "Same as usual". Other apps are the top 5 with a launcher icon.
 - **Last 7 days** is today and the 6 days before it. One stone is 30 minutes, rounded to the nearest. It also counts "Never mind" taps, scheduled nights and emergency uses.
 - **Update from 1.0:** if Seal all was running, the picked and limited apps become Sealed, once. The stored end time and reset time are removed.
 
@@ -101,6 +101,7 @@ If you build your own copy, use your own key. It cannot update a copy signed wit
 - Clearing Seastone's data removes all limits and counts.
 - Night seal follows the phone's local time, so changing the time zone moves it.
 - A short seal can be ended early.
+- The monitor service checks every 500 ms only while the accessibility service is not connected, else every 30 seconds, so its notification can stay up to 30 seconds longer than needed.
 - The daily limit page shows the average from Android's usage totals, while the app page uses usage events, so the two numbers can differ a little.
 - Protect plus a Sealed app means the app cannot be removed until it is unsealed and midnight has passed (safe mode still works).
 - Some phones stop background services; blocking stops with them.

@@ -63,8 +63,8 @@ Do the steps in order. Keep another phone or a clock nearby. If you get stuck, r
 ## G. Your time
 
 38. Without Usage access, the home screen shows awake and sealed counts, and **See your time for each app** explains what to allow. No guess is asked.
-39. With access, the first look of the day asks for a guess in 15 minute steps. Afterwards the green line shows the difference. The second look does not ask.
-40. Compare the minutes with the phone's own screen time screen for your apps. Write down the difference. Leave an app and return within 30 seconds: the openings count stays the same.
+39. With access and at least 15 minutes used today, home says **How long today?** and shows no total. **Guess your time** asks in 15 minute steps. Afterwards the green line shows the difference. The second look does not ask.
+40. Compare the minutes with the phone's own screen time screen for your apps. Write down the difference. Leave an app and return within 30 seconds: the openings count stays the same. Open a sealed app: it does not count as opened. Let the battery die with an app open: no hours are counted.
 41. Tap one of your apps: its page opens. Tap another app: it offers to add it.
 42. **See the last 7 days**: tap each day. Write down how many days have records.
 43. Change the phone to 24 hour time. Set times and Night seal show 24 hour times.
