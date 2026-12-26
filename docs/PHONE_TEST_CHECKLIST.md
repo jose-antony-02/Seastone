@@ -1,6 +1,6 @@
 # Phone test checklist (Seastone 1.1)
 
-Version 1.0 was installed on a OnePlus Nord CE4 with Android 16. Tapping the file did not work there; installing by USB (`adb install -r Seastone.apk`) did. Version 1.1 has **not** been tried on any phone or virtual phone. This list is for that.
+Version 1.0 was installed on a OnePlus Nord CE4 with Android 16. Tapping the file did not work there; installing by USB (`adb install -r Seastone.apk`) did. Version 1.1 was tried on an Android 16 emulator and is installed on the same OnePlus, but this whole list has **not** been done on a real phone yet.
 
 Do the steps in order. Keep another phone or a clock nearby. If you get stuck, restart in safe mode, turn off Seastone's device admin permission, then uninstall it. Write down your phone model, Android version and language.
 
