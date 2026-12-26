@@ -216,7 +216,7 @@ private fun StonesScreen(home: Home.Stones, actions: HomeActions) = Screen {
         )
     } else if (home.notice == null) {
         Label(
-            if (home.canSealAll) "Tap an app to seal just that one. Hold the green stone to seal them all."
+            if (home.canSealAll) "Tap an app to change its rule. Hold the green stone to seal them all."
             else "Tap a sealed app to unseal it.",
             body(16), Modifier.fillMaxWidth().padding(top = 20.dp, start = 16.dp, end = 16.dp).testTag("tvHint"),
             TextAlign.Center
