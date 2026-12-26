@@ -1,39 +1,44 @@
-# FocusGuard for developers
+# Seastone for developers
 
 The plain guide for users is the [README](../README.md). Design notes are in [TECHNICAL_ARCHITECTURE.md](../TECHNICAL_ARCHITECTURE.md). The on-phone test list is in [PHONE_TEST_CHECKLIST.md](PHONE_TEST_CHECKLIST.md).
 
 - Kotlin 1.9.22, Android 8.0 (API 26) or newer, compiled and targeted at API 35
+- Screens are Jetpack Compose (no Material library); the widget is a RemoteViews layout
+- Screen designs are in [design](design). The repository is still called FocusGuard; the app is Seastone, id `com.joseantony.seastone`
 - [MIT licence](../LICENSE)
 - No account and no internet permission; data is stored on the phone. `allowBackup` is on, so Android backup may copy it off the phone
 
 ## Behaviour in detail
 
-- **Focus Mode** blocks chosen apps until the next daily reset time (default 22:00). The app has no stop button for it.
-- **Timed sessions** offer 15, 25 and 60 minutes or 5 to 180 minutes, can be extended, and can be ended early from their screen.
-- **Daily limits** (Manage Apps > **Limit**): minutes a day, openings a day and **Pause first**, each optional, per app.
+Words on screen and in code differ: **Seal all** is Focus Mode in code, **Night seal** is Night Lock, a **short seal** is a session.
+
+- **Seal all** (hold the green stone) blocks chosen apps until the next daily reset time (default 22:00). The app has no stop button for it.
+- **Short seals** offer 15, 25 and 60 minutes or 5 to 180 minutes, can be extended, and can be ended early from their screen.
+- **Daily limits** (tap an app's stone): minutes a day, openings a day and **Pause first**, each optional, per app.
   - Only time with the app in front and the screen on counts. One reminder a day at 5 minutes left.
   - When the minutes or openings are used up the app is closed until local midnight. There is no "more time" button.
   - Coming back within 30 seconds is the same opening. A keyboard, the notification shade or a system dialog does not end a visit.
   - **Pause first** is a 10 second countdown with **Never mind** (goes Home) and **Open**. "Never mind" taps are counted per day.
-  - Focus Mode, sessions and Night Lock block whatever minutes are left.
+  - Seal all, short seals and Night seal block whatever minutes are left.
   - Stricter changes apply at once. Looser ones (more minutes or openings, no limit, pause off, a new Emergency app) start at the next midnight and can be cancelled before then.
   - Apps that are always open cannot be given limits.
-- **Night Lock** (default 22:00 to 10:00) allows the phone app, calls, emergency calls, the keyboard, system dialogs, ringing alarms and emergency access.
-- **Emergency access** is a 60 second wait, then 30 minutes, at most 3 times a day. It opens **only the Emergency apps** (and, at night, the home screen to reach them). It works during Focus Mode, a session, Night Lock or for an app closed by a limit. It is in the main menu, on the Night Lock screen and on the "used up" screen. Calls never count and are never limited.
-- **Emergency apps** (Settings) start as the phone's gallery, email, maps and messages apps, where found. Browsers are never picked automatically. During first setup an app is added at once. First setup ends for good at the first of: **Done** on that screen, any lock starting, or a limit first closing an app.
-- **App list** shows every app with a launcher icon, plus anything already blocked. FocusGuard, phone, contacts, camera, Settings, the home screen, keyboards and emergency apps cannot be blocked. A clock app opens while its alarm rings. The Google app can be blocked.
-- **Block list** entries can be added but not removed while any lock is on, including during emergency access.
+- **Night seal** (default 22:00 to 10:00) allows the phone app, calls, emergency calls, the keyboard, system dialogs, ringing alarms and emergency access.
+- **Emergency access** is a 60 second wait, then 30 minutes, at most 3 times a day. It opens **only the Emergency apps** (and, at night, the home screen to reach them). It works during Seal all, a short seal, Night seal or for an app closed by a limit. It is on the home screen, the Night seal screen and the sealed app screen. Calls never count and are never limited.
+- **Emergency apps** (Settings) start as the phone's gallery, email, maps and messages apps, where found. Browsers are never picked automatically. During first setup an app is added at once. First setup ends for good at the first of: **Done** on that screen, any seal starting, or a limit first closing an app.
+- **App list** shows every app with a launcher icon, plus anything already picked, most used first when Usage access is allowed. Seastone, phone, contacts, camera, Settings, the home screen, keyboards and emergency apps cannot be picked. A clock app opens while its alarm rings. The Google app can be blocked.
+- **Your week** draws one stone for each 30 minutes (rounded to the nearest) on picked or limited apps, for the last 7 days, from Android's usage events. Days with no record show a dash. It also counts "Never mind" taps, scheduled nights and emergency uses over 7 days.
+- **Block list** entries can be added but not removed while anything is locked, including during emergency access.
 
 ## Permissions
 
 | Permission | Needed | Why |
 |---|---|---|
-| Accessibility service | Yes | Sees which app is in front, to block it. With protection on, also reads the text of Settings and uninstall screens during a lock or while a limit keeps an app closed. Times apps that have a limit. |
-| Device admin (lock screen only) | Yes | Locks the screen for Night Lock on Android 8, and stops casual uninstalling. |
-| Notifications | Optional | Reminders. Asked when you first start a lock (Android 13+). |
-| Usage access | Optional | Backup blocking (locks only, not limits) if the accessibility service stops. Shows average use when setting a limit and fills in limited-app time the service missed. |
+| Accessibility service | Yes | Sees which app is in front, to block it. With protection on, also reads the text of Settings and uninstall screens while something is sealed. Times apps that have a limit. |
+| Device admin (lock screen only) | Yes | Locks the screen for Night seal on Android 8, and stops casual uninstalling. |
+| Notifications | Optional | Reminders. Asked when you first seal something (Android 13+). |
+| Usage access | Optional | Backup blocking (locks only, not limits) if the accessibility service stops. Shows Your week and average use, and fills in limited-app time the service missed. |
 
-If the phone will not let you switch on the accessibility service: **App info** > three dots > **Allow restricted settings**. The app has a **My phone says no** button with these steps.
+If the phone will not let you switch on the accessibility service: **App info** > three dots > **Allow restricted settings**. The app has a **My phone says no. Help me** button with these steps.
 
 ## Build
 
@@ -61,11 +66,11 @@ If the phone will not let you switch on the accessibility service: **App info** 
 `assembleRelease` makes an unsigned APK, which phones will not install. These Windows scripts sign it:
 
 1. `scripts\create-key.bat` creates the signing key, once. The key goes in `FocusGuard-key` in your user folder, outside the project. It never replaces an existing key.
-2. `scripts\build-release.bat` runs the tests, builds the app, signs it and checks the signature. The result is `app/build/outputs/apk/release/FocusGuard.apk`. It needs SDK Build-Tools 35.0.0.
+2. `scripts\build-release.bat` runs the tests, builds the app, signs it and checks the signature. The result is `app/build/outputs/apk/release/Seastone.apk`. It needs SDK Build-Tools 35.0.0.
 
 Both ask for the password and never save it. To keep the key somewhere else, set `FOCUSGUARD_KEY` to its full path.
 
-Back up the key and its password. Phones accept an update only if it is signed with the same key, so a lost key means everyone must uninstall first. Never commit the key. Raise `versionCode` for every release.
+Back up the key and its password. Phones accept an update only if it is signed with the same key, so a lost key means everyone must uninstall first. Never commit the key. Raise `versionCode` for every release. The key, its alias and `FOCUSGUARD_KEY` keep the old name, so that nothing about the key had to change.
 
 If you build your own copy, use your own key. It cannot update a copy signed with a different one.
 
@@ -74,6 +79,8 @@ If you build your own copy, use your own key. It cannot update a copy signed wit
 ```bash
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
+
+`ScreenshotTest` draws every screen, at normal and very large text, into `app/build/screenshots`.
 
 ## Limitations
 
@@ -85,9 +92,9 @@ If you build your own copy, use your own key. It cannot update a copy signed wit
 - Split screen and picture in picture: only the active window is timed and limited. A video in a small floating window is not counted.
 - A limit is per app. The same site in a browser is not covered.
 - On Android 8 to 12, or with no network time, moving the clock forward starts a new day for limits and emergency uses. Changing the time zone far enough east can reach midnight early on any version.
-- Clearing FocusGuard's data removes all limits and counts.
-- Night Lock follows the phone's local time, so changing the time zone moves it.
-- A timed session can be ended early, which also frees the block list if nothing else is locked.
+- Clearing Seastone's data removes all limits and counts.
+- Night seal follows the phone's local time, so changing the time zone moves it.
+- A short seal can be ended early, which also frees the block list if nothing else is locked.
 - Some phones stop background services; blocking stops with them.
 
 ## Publishing on Google Play

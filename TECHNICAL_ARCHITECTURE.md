@@ -1,22 +1,22 @@
-# FocusGuard architecture
+# Seastone architecture
 
 ## How it works
 
-Think of FocusGuard as a doorkeeper for your phone.
+Think of Seastone as a doorkeeper for your phone.
 
 1. You give it a list of apps and say when they should stay closed.
 2. It writes down when each lock ends, so a restart does not make it forget.
 3. Android tells it when an app opens on screen (through the accessibility service).
-4. If that app is on the list and a lock is running, FocusGuard sends you to the home screen and shows a "blocked" message.
+4. If that app is on the list and a lock is running, Seastone sends you to the home screen and shows a "sealed" message.
    - An app can also have a daily allowance, like screen-time pocket money. When it is spent, the app stays closed until midnight.
-5. At night, Night Lock turns this round: only the important things, like calls and alarms, are let through.
+5. At night, Night seal turns this round: only the important things, like calls and alarms, are let through.
 
 The rest of this page is for developers.
 
 ## Overview
 
 ```
-UI (activities, widget) ─┐
+UI (Compose screens, widget) ─┐
 Accessibility service ───┼──> FocusState ──> SharedPreferences
 Alarm receivers ─────────┘        │
                                   └──> FocusLog (AppDatabase: block list, statistics)
@@ -35,11 +35,11 @@ There is no server and no database library. Everything is stored in SharedPrefer
 | `Limits` | Limits, pending changes, time and openings counted, Emergency apps, 3 uses a day |
 | `AppRules` | Pure decision for one app: allow, locked, used up or pause |
 | `Deadline` | "Until midnight" that cannot last more than one real day |
-| `UsageHistory` | Android's usage records: weekly average and missed time |
+| `UsageHistory` | Android's usage records: averages, Your week and missed time |
 | `DefaultEmergencyApps` | The starting Emergency list |
-| `NightLock` | The daily window |
+| `NightLock` | The daily window of Night seal |
 | `NightRules` | Pure decision: allow, show the Night screen or lock; fail-safe limits |
-| `TamperRules` | Pure decision: does this screen switch FocusGuard off |
+| `TamperRules` | Pure decision: does this screen switch Seastone off |
 | `Blocker` | Which packages are blocked and how the block screen is shown |
 | `DeviceSignals` | Calls, alarms, clock apps, device admin |
 | `SystemLookups` | Keyboards, launcher and dialers, cached briefly |
@@ -50,7 +50,7 @@ There is no server and no database library. Everything is stored in SharedPrefer
 
 ## Enforcement
 
-`FocusGuardAccessibilityService` handles window changes and also checks the active window once a second while something is locked or a limited app is in front, and every 2 seconds while limits exist. With no limits there is no extra work.
+`SeastoneAccessibilityService` handles window changes and also checks the active window once a second while something is locked or a limited app is in front, and every 2 seconds while limits exist. With no limits there is no extra work.
 
 Asking for the active window (`getRootInActiveWindow`) waits up to 5 seconds for a reply from the front app's UI thread ([client](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/view/accessibility/AccessibilityInteractionClient.java), [controller](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/view/AccessibilityInteractionController.java)), which is slow while an app is starting. So:
 
@@ -63,13 +63,13 @@ Asking for the active window (`getRootInActiveWindow`) waits up to 5 seconds for
 Order of checks:
 
 1. Night Lock: only the phone, keyboard, system dialogs and ringing alarm apps are allowed.
-2. Protection: go Home from a page that would disable FocusGuard.
+2. Protection: go Home from a page that would disable Seastone.
 3. Block list (`AppRules`): always open or an Emergency app during emergency access, then locked, then (unless a call inside an app is on, or something is ringing) used up, then pause.
 4. Locked or used up: go Home, then show `BlockActivity`. Pause: show `PauseActivity` over the app. Otherwise, time the app if it has a limit.
 
 A lock stays on during emergency access; the access is decided app by app.
 
-Never blocked, whatever the list says (`Blocker.neverBlocked`): FocusGuard, the launcher, keyboards, dialers, contacts, camera, system UI, emergency apps and Settings. The Settings exception keeps Wi-Fi, accessibility and emergency settings reachable. The Google app can be blocked. A clock app is let through while an alarm rings.
+Never blocked, whatever the list says (`Blocker.neverBlocked`): Seastone, the launcher, keyboards, dialers, contacts, camera, system UI, emergency apps and Settings. The Settings exception keeps Wi-Fi, accessibility and emergency settings reachable. The Google app can be blocked. A clock app is let through while an alarm rings.
 
 `AppMonitorService` is a fallback using usage access, active only while the accessibility service is not connected.
 
@@ -87,11 +87,17 @@ Night Lock limits its own screen locking and suspends itself after repeated fail
 
 **Failing open.** An error in the limit code lets the app open. Calls, the dialer, keyboards, system parts, emergency apps and a clock with a ringing alarm are never limited.
 
-**Protection.** Matching is deliberately narrow and allows when unsure: FocusGuard's own accessibility or admin text; its name together with a force stop, uninstall or clear data button (labels read from the Settings app, so they follow the phone's language); or an uninstall screen naming it. Lists and other apps' pages are not matched. It is off unless chosen.
+**Protection.** Matching is deliberately narrow and allows when unsure: Seastone's own accessibility or admin text; its name together with a force stop, uninstall or clear data button (labels read from the Settings app, so they follow the phone's language); or an uninstall screen naming it. Lists and other apps' pages are not matched. It is off unless chosen.
 
 **Device admin.** Only `force-lock` is declared. The documentation does not say what happens to an already active admin when an update drops the other policies; check on a phone (see the checklist).
 
-**Upgrading from 1.1.** An active restriction becomes a Focus Mode ending at the next reset time; old attempts are counted in daily statistics. Protection is asked about at the next lock start.
+**A new app id.** Seastone is `com.joseantony.seastone`, so nothing moves over from FocusGuard. The code that carried version 1.1's state over is still there and never runs.
+
+**Words.** Screens say Seal all and Night seal; classes still say Focus and Night Lock, so that the blocking code did not have to change.
+
+## Screens
+
+Activities hold the behaviour and give a composable plain values, so that each screen can be drawn in a test with example data. Shared parts are in `ui/theme`. The screens the service opens over other apps have their own window colour, so nothing white flashes before Compose draws.
 
 ## Tests
 
