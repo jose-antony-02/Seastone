@@ -14,7 +14,7 @@ import com.joseantony.seastone.R
 object Permissions {
     fun openAccessibility(activity: Activity) {
         AlertDialog.Builder(activity)
-            .setTitle("Enable Accessibility Service")
+            .setTitle("Let Seastone see the open app")
             .setMessage(
                 activity.getString(R.string.accessibility_service_description) +
                     "\n\nTo turn it on: tap Open Settings, choose Seastone and switch it on."

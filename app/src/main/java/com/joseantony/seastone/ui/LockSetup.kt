@@ -35,7 +35,7 @@ class LockSetup(private val activity: AppCompatActivity) {
             return
         }
         AlertDialog.Builder(activity)
-            .setTitle("Protect Seastone during locks?")
+            .setTitle("Protect Seastone while sealed?")
             .setMessage(PROTECTION_EXPLANATION)
             .setPositiveButton("Protect") { _, _ ->
                 state.setProtection(true)
@@ -63,11 +63,11 @@ class LockSetup(private val activity: AppCompatActivity) {
         private const val KEY_ASKED = "notifications_asked"
 
         const val PROTECTION_EXPLANATION =
-            "While a lock is on, or a daily limit has closed an app for the day, Seastone sends you " +
+            "While something is sealed, Seastone sends you " +
                 "Home if you open the pages that switch it off: its accessibility and device " +
                 "admin pages, its app info page and its uninstall screen. The rest of Settings " +
                 "keeps working.\n\nIt may not recognise these pages on every phone or " +
-                "language, and it cannot stop safe mode. It ends when the lock or the day ends, and " +
+                "language, and it cannot stop safe mode. It ends when the seal ends, and " +
                 "you cannot turn it off before then."
 
         fun notificationsGranted(context: Context): Boolean =

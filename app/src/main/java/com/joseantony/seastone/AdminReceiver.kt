@@ -9,11 +9,11 @@ class AdminReceiver : DeviceAdminReceiver() {
 
     override fun onEnabled(context: Context, intent: Intent) {
         super.onEnabled(context, intent)
-        Toast.makeText(context, "Seastone: Device admin enabled", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Seastone can now lock the screen", Toast.LENGTH_SHORT).show()
     }
 
     override fun onDisabled(context: Context, intent: Intent) {
         super.onDisabled(context, intent)
-        Toast.makeText(context, "Seastone: Device admin disabled", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Seastone can no longer lock the screen", Toast.LENGTH_SHORT).show()
     }
 }

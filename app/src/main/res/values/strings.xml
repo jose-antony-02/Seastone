@@ -1,35 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Seastone</string>
-    <string name="channel_name">Seastone Service</string>
-    <string name="channel_description">Monitors app usage to enforce focus mode</string>
-    <string name="accessibility_service_description">Seastone sees which app is in front so that it can block the apps you chose, time apps with a daily limit and run Night Lock. If you turn on protection, during a lock or while a limit keeps an app closed it also reads the text of Settings and uninstall screens, to recognise the pages that would switch Seastone off. Nothing is stored or sent anywhere.</string>
-    <string name="night_lock">Night Lock</string>
-    <string name="night_call">Call</string>
-    <string name="night_emergency">Emergency access</string>
-    <string name="night_lock_phone">Lock phone</string>
-    <string name="night_turn_on">Turn on</string>
-    <string name="night_turn_off">Turn off</string>
-    <string name="night_change_times">Change times</string>
-    <string name="night_test">Test for 5 minutes</string>
-    <string name="admin_description">Seastone uses device admin only to lock the screen for Night Lock, and so that it cannot be uninstalled by accident.</string>
-    <string name="settings_open">Open</string>
-    <string name="settings_change_reset">Change reset time</string>
-    <string name="settings_protect">Protect Seastone during locks</string>
-    <string name="accessibility_service_summary">Blocks the apps you chose</string>
-    <string name="limit_button">Limit</string>
-    <string name="limit_minutes">Minutes a day</string>
-    <string name="limit_opens">Times you can open it a day</string>
-    <string name="limit_none_hint">Leave empty for no limit</string>
-    <string name="limit_pause">Pause first (wait 10 seconds)</string>
-    <string name="limit_help">Stricter changes start now. Easier changes start at midnight.</string>
-    <string name="limit_save">Save</string>
-    <string name="limit_cancel">Cancel the change for tomorrow</string>
-    <string name="emergency_apps_setup">Emergency access opens only these apps. Choose them now. Later, new ones start the next day. Tap Done when you are happy.</string>
-    <string name="emergency_apps_later">Emergency access opens only these apps. A new app starts tomorrow. Taking one off works at once. Calls always work.</string>
-    <string name="emergency_apps_done">Done</string>
-    <string name="settings_emergency_apps">Emergency apps</string>
+    <string name="accessibility_service_description">Seastone sees which app is in front so that it can block the apps you chose, time apps with a daily limit and run Night seal. If you turn on protection, while something is sealed it also reads the text of Settings and uninstall screens, to recognise the pages that would switch Seastone off. Nothing is stored or sent anywhere.</string>
+    <string name="admin_description">Seastone uses device admin only to lock the screen for Night seal, and so that it cannot be uninstalled by accident.</string>
+    <string name="accessibility_service_summary">Seals the apps you chose</string>
     <string name="phone_says_no">My phone says no</string>
     <string name="open_app_info">Open App info</string>
     <string name="phone_says_no_steps">If your phone will not let you switch Seastone on:\n\n1. Tap Open App info.\n2. Tap the three dots at the top.\n3. Tap Allow restricted settings.\n4. Come back and switch it on.</string>
+    <string name="widget_nothing_sealed">Nothing sealed</string>
+    <string name="widget_open">Open</string>
 </resources>

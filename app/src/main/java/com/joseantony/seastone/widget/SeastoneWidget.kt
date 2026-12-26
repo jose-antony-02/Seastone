@@ -13,9 +13,7 @@ import com.joseantony.seastone.focus.DeviceSignals
 import com.joseantony.seastone.focus.FocusController
 import com.joseantony.seastone.focus.FocusState
 import com.joseantony.seastone.service.SeastoneAccessibilityService
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.joseantony.seastone.ui.Times
 
 class SeastoneWidget : AppWidgetProvider() {
 
@@ -57,9 +55,6 @@ class SeastoneWidget : AppWidgetProvider() {
             DeviceSignals.isAdmin(context) &&
             SeastoneAccessibilityService.isEnabled(context)
 
-    private fun clockTime(at: Long): String =
-        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(at))
-
     private fun updateAppWidget(
         context: Context,
         appWidgetManager: AppWidgetManager,
@@ -68,20 +63,25 @@ class SeastoneWidget : AppWidgetProvider() {
         val state = FocusState.get(context)
         val focusEnd = state.focusEndsAt()
         val lines = listOfNotNull(
-            focusEnd?.let { "Focus Mode until ${clockTime(it)}" },
-            state.sessionEndsAt()?.let { "Session until ${clockTime(it)}" },
-            state.nightEndsAt()?.let { "Night Lock until ${clockTime(it)}" },
+            focusEnd?.let { "Sealed until ${Times.clock(context, it)}" },
+            state.sessionEndsAt()?.let { "Timer until ${Times.clock(context, it)}" },
+            state.nightEndsAt()?.let { "Night seal until ${Times.clock(context, it)}" },
             state.overrideEndsAt()?.takeIf { state.isAnyLockActive() }
-                ?.let { "Emergency apps open until ${clockTime(it)}" }
+                ?.let { "Emergency apps open until ${Times.clock(context, it)}" }
         )
         val startHere = focusEnd == null && state.nightEndsAt() == null && canStart(context, state)
 
         val views = RemoteViews(context.packageName, R.layout.widget_focus)
-        views.setTextViewText(R.id.widgetStatus, lines.joinToString("\n").ifEmpty { "Focus Mode: OFF" })
-        views.setTextViewText(R.id.widgetButton, if (startHere) "Start" else "Open")
+        val sealed = state.isAnyLockActive()
+        views.setTextViewText(
+            R.id.widgetStatus,
+            lines.joinToString("\n").ifEmpty { context.getString(R.string.widget_nothing_sealed) }
+        )
+        views.setTextViewText(R.id.widgetButton, if (startHere) "Seal all" else context.getString(R.string.widget_open))
+        views.setTextColor(R.id.widgetStatus, context.getColor(if (sealed) R.color.stone else R.color.stone_dark))
         views.setInt(
-            R.id.widgetContainer, "setBackgroundColor",
-            context.getColor(if (state.isAnyLockActive()) R.color.primary else R.color.text_secondary)
+            R.id.widgetContainer, "setBackgroundResource",
+            if (sealed) R.drawable.widget_sealed else R.drawable.widget_open
         )
 
         // The widget can only ever start a lock; anything else opens the app.

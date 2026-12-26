@@ -36,22 +36,22 @@ class NotificationHelper(private val context: Context) {
             val channels = listOf(
                 NotificationChannel(
                     CHANNEL_ID_GENERAL,
-                    "General Notifications",
+                    "General",
                     NotificationManager.IMPORTANCE_DEFAULT
                 ),
                 NotificationChannel(
                     CHANNEL_ID_REMINDERS,
-                    "Focus Reminders",
+                    "Reminders",
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
-                    description = "Reminders before focus mode starts"
+                    description = "Before a seal starts or ends"
                 },
                 NotificationChannel(
                     CHANNEL_ID_SERVICE,
-                    "Seastone Service",
+                    "Keeping watch",
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
-                    description = "Background monitoring for focus mode"
+                    description = "Shown while apps are sealed"
                 }
             )
 
@@ -69,15 +69,16 @@ class NotificationHelper(private val context: Context) {
         )
 
         return NotificationCompat.Builder(context, CHANNEL_ID_SERVICE)
-            .setContentTitle("Seastone Active")
+            .setContentTitle("Seastone is keeping watch")
             .setContentText(
                 if (FocusState.get(context).nightEndsAt() != null) {
-                    "Night Lock and app blocking are on"
+                    "Night seal is on"
                 } else {
-                    "Blocking your selected apps"
+                    "Your picked apps are sealed"
                 }
             )
-            .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+            .setSmallIcon(R.drawable.ic_stat_stone)
+            .setColor(context.getColor(R.color.stone_dark))
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -91,9 +92,10 @@ class NotificationHelper(private val context: Context) {
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID_REMINDERS)
-            .setContentTitle("Night Lock starts soon")
-            .setContentText("Night Lock starts in 10 minutes. Finish up.")
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("Night seal starts soon")
+            .setContentText("It starts in 10 minutes. Finish up.")
+            .setSmallIcon(R.drawable.ic_stat_stone)
+            .setColor(context.getColor(R.color.stone_dark))
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -114,7 +116,8 @@ class NotificationHelper(private val context: Context) {
         val notification = NotificationCompat.Builder(context, CHANNEL_ID_REMINDERS)
             .setContentTitle("$left left")
             .setContentText("$name closes in $left.")
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_stat_stone)
+            .setColor(context.getColor(R.color.stone_dark))
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
@@ -131,9 +134,10 @@ class NotificationHelper(private val context: Context) {
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID_REMINDERS)
-            .setContentTitle("Focus Mode Ending Soon")
-            .setContentText("Your focus period will end in 10 minutes. Great job staying focused!")
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("Seal all ends soon")
+            .setContentText("Your apps open again in 10 minutes.")
+            .setSmallIcon(R.drawable.ic_stat_stone)
+            .setColor(context.getColor(R.color.stone_dark))
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

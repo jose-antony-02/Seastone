@@ -70,7 +70,7 @@ class EscapesTest {
         SeastoneWidget.refresh(app)
         val view = shadowOf(android.appwidget.AppWidgetManager.getInstance(app)).getViewFor(id)
         val text = view.findViewById<TextView>(R.id.widgetStatus).text.toString()
-        assertTrue(text, "Session until" in text && "Night Lock until" in text && "Emergency apps open until" in text)
+        assertTrue(text, "Timer until" in text && "Night seal until" in text && "Emergency apps open until" in text)
         assertEquals("Open", view.findViewById<TextView>(R.id.widgetButton).text.toString())
     }
 

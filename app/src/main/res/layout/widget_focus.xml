@@ -5,25 +5,35 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:gravity="center"
-    android:background="@color/primary"
-    android:padding="16dp">
+    android:background="@drawable/widget_open"
+    android:padding="8dp">
 
     <TextView
         android:id="@+id/widgetStatus"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Focus Mode: OFF"
-        android:textSize="14sp"
-        android:textColor="@color/white"
-        android:layout_marginBottom="8dp"/>
+        android:fontFamily="@font/barlow_semibold"
+        android:gravity="center"
+        android:text="@string/widget_nothing_sealed"
+        android:textColor="@color/stone_dark"
+        android:textSize="14sp" />
 
-    <Button
+    <TextView
         android:id="@+id/widgetButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Start"
-        android:textSize="16sp"
-        android:backgroundTint="@color/white"
-        android:textColor="@color/primary"/>
+        android:layout_marginTop="6dp"
+        android:background="@color/lime"
+        android:fontFamily="@font/big_shoulders_display"
+        android:gravity="center"
+        android:minWidth="96dp"
+        android:minHeight="48dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:text="@string/widget_open"
+        android:textAllCaps="true"
+        android:textColor="@color/stone_dark"
+        android:textSize="20sp"
+        android:textStyle="bold" />
 
 </LinearLayout>
