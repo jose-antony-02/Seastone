@@ -1,5 +1,6 @@
 package com.joseantony.seastone
 
+import androidx.compose.ui.test.onNodeWithText
 import android.content.ComponentName
 import android.content.Intent
 import android.content.IntentFilter
@@ -22,6 +23,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class EmergencyRulesTest {
+    @get:org.junit.Rule val compose = androidx.compose.ui.test.junit4.createEmptyComposeRule()
+
     private lateinit var database: AppDatabase
     private val state get() = FocusState.get(app)
 
@@ -96,4 +99,18 @@ class EmergencyRulesTest {
         assertTrue(found.toString(), found.containsAll(listOf("com.photos", "com.mail")))
         assertFalse("com.web" in found)
     }
+
+    @Test fun thePageNamesOnlyWhatIsShutNow() {
+        install("com.maps", "Maps")
+        install("com.game", "Games")
+        install("com.open", "Notes")
+        install("com.android.contacts", "Contacts")
+        database.setBlockedApps(setOf("com.maps", "com.game", "com.open", "com.android.contacts"))
+        com.joseantony.seastone.focus.Seals.get(app).seal("com.game")
+        val page = org.robolectric.Robolectric
+            .buildActivity(com.joseantony.seastone.ui.EmergencyOverrideActivity::class.java).setup().get()
+        compose.onNodeWithText("Stays sealed: Games.").assertExists()
+        page.finish()
+    }
 }
+

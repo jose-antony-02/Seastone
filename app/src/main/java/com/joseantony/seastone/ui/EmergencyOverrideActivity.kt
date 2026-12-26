@@ -46,7 +46,9 @@ data class EmergencyPlan(
     val opens: List<String>,
     /** Names of some apps that stay sealed. */
     val stays: List<String>,
-    val usesLeft: Int
+    val usesLeft: Int,
+    /** Night seal is on, so much more than [stays] is shut. */
+    val everything: Boolean = false
 ) {
     val somethingToOpen: Boolean get() = opens.isNotEmpty() && usesLeft > 0
 }
@@ -89,7 +91,7 @@ class EmergencyOverrideActivity : AppCompatActivity() {
         val sealed = (Blocker.yourApps(this) - emergency).filter {
             night || Blocker.mustBlock(this, state, it) || Blocker.canLimit(this, it) && limits.sealOf(it) != null
         }.toSet()
-        return EmergencyPlan(names(emergency), names(sealed), limits.emergencyUsesLeft())
+        return EmergencyPlan(names(emergency), names(sealed), limits.emergencyUsesLeft(), night)
     }
 
     /** The names of the apps that are still installed. */
@@ -208,8 +210,15 @@ fun EmergencyScreen(
             }
         }
         val named = plan.stays.take(3).joinToString(", ")
-        val stays = if (named.isEmpty()) "Everything else" else "$named and everything else"
-        Label("Stays sealed: $stays.", body(17, Sea.Stone), Modifier.padding(top = 24.dp))
+        val more = plan.stays.size - 3
+        val stays = when {
+            plan.everything -> if (named.isEmpty()) "Everything else" else "$named and everything else"
+            more > 0 -> "$named and $more more"
+            else -> named
+        }
+        if (stays.isNotEmpty()) {
+            Label("Stays sealed: $stays.", body(17, Sea.Stone), Modifier.padding(top = 24.dp))
+        }
         Label(
             "You have ${counted(plan.usesLeft, "emergency use")} left today.",
             body(17, Sea.Stone), Modifier.padding(top = 16.dp)
