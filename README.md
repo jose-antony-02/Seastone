@@ -17,7 +17,7 @@ It works on Android 8.0 or newer. There is no account, and the app cannot use th
 
 ## Get the app
 
-1. On your phone, open the [download page](https://github.com/jose-antony-02/FocusGuard/releases). Pick the file called `Seastone.apk`. If you do not see one there yet, it has not been shared yet.
+1. On your phone, open the [download page](https://github.com/jose-antony-02/Seastone/releases/latest). Pick the file called `Seastone.apk`.
 2. Tap `Seastone.apk`. That is the app.
 3. Open the downloaded file and tap **Install**.
 
@@ -135,7 +135,7 @@ If Seastone ever traps you by mistake, restart your phone in safe mode. Turn off
 
 ## Questions or problems
 
-[Open an issue](https://github.com/jose-antony-02/FocusGuard/issues) on GitHub. Say which phone and Android version you have, and what happened. Do not include private information, because everyone can read it.
+[Open an issue](https://github.com/jose-antony-02/Seastone/issues) on GitHub. Say which phone and Android version you have, and what happened. Do not include private information, because everyone can read it.
 
 ## For developers
 

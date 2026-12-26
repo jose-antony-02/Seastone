@@ -4,7 +4,7 @@ The plain guide for users is the [README](../README.md). Design notes are in [TE
 
 - Kotlin 1.9.22, Android 8.0 (API 26) or newer, compiled and targeted at API 35
 - Screens are Jetpack Compose (no Material library); the widget is a RemoteViews layout
-- Screen designs are in [design](design). The repository is still called FocusGuard; the app is Seastone, id `com.joseantony.seastone`
+- Screen designs are in [design](design). The app and the repository were called FocusGuard before; the app id is `com.joseantony.seastone`
 - [MIT licence](../LICENSE)
 - No account and no internet permission; data is stored on the phone. `allowBackup` is on, so Android backup may copy it off the phone
 
@@ -52,8 +52,8 @@ If the phone will not let you switch on the accessibility service: **App info** 
 2. Get the code:
 
    ```bash
-   git clone https://github.com/jose-antony-02/FocusGuard.git
-   cd FocusGuard
+   git clone https://github.com/jose-antony-02/Seastone.git
+   cd Seastone
    ```
 3. Tell Gradle where the SDK is, either with the `ANDROID_HOME` environment variable or a `local.properties` file containing `sdk.dir=...` (Android Studio writes it for you).
 4. Build. On Windows use `gradlew.bat` instead of `./gradlew`.
