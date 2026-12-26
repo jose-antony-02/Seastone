@@ -93,8 +93,7 @@ sealed interface Home {
         /** Seconds for which the last Seal all can be undone. */
         val undoSeconds: Int = 0,
         /** Today's time on the user's apps; null without Usage access. */
-        val today: String? = null,
-        val usageAccess: Boolean = true
+        val today: String? = null
     ) : Home
 }
 
@@ -199,10 +198,7 @@ private fun StonesScreen(home: Home.Stones, actions: HomeActions) = Screen {
         home.today?.let { "$it\ntoday" } ?: "${home.apps.size - sealed} awake\n$sealed sealed",
         64, modifier = Modifier.padding(top = 12.dp)
     )
-    Link(
-        if (home.usageAccess) "See your time for each app" else "See how long you use each app",
-        actions.time, Modifier.testTag("linkTime")
-    )
+    Link("See your time for each app", actions.time, Modifier.testTag("linkTime"))
     home.notice?.let { Label(it, body(17, weight = FontWeight.Bold), Modifier.padding(top = 8.dp)) }
     Spacer(Modifier.height(24.dp))
     if (largeText()) AppList(home, actions) else AppWall(home, actions)
@@ -211,10 +207,12 @@ private fun StonesScreen(home: Home.Stones, actions: HomeActions) = Screen {
             "Undo (${home.undoSeconds} seconds left)", Sea.Lime, Sea.Dark, actions.undo,
             Modifier.padding(top = 20.dp).testTag("btnUndoAll")
         )
-    } else if (home.notice == null && home.canSealAll) {
+    } else if (home.notice == null) {
         Label(
-            "Hold the green stone to seal every app until you unseal it.", body(16),
-            Modifier.fillMaxWidth().padding(top = 20.dp, start = 16.dp, end = 16.dp), TextAlign.Center
+            if (home.canSealAll) "Tap an app to seal just that one. Hold the green stone to seal them all."
+            else "Tap a sealed app to unseal it.",
+            body(16), Modifier.fillMaxWidth().padding(top = 20.dp, start = 16.dp, end = 16.dp).testTag("tvHint"),
+            TextAlign.Center
         )
     }
     Spacer(Modifier.weight(1f))

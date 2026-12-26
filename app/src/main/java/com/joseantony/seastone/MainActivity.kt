@@ -156,8 +156,7 @@ class MainActivity : AppCompatActivity() {
                 emergency,
                 canSealAll = Blocker.leftToSeal(this).isNotEmpty(),
                 undoSeconds = undo,
-                today = today,
-                usageAccess = AppMonitorService.hasUsageAccess(this)
+                today = today
             )
         }
 
