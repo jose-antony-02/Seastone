@@ -126,8 +126,8 @@ class TimeActivity : AppCompatActivity() {
         val today = today ?: return
         val asked = prefs.getString(KEY_DAY, null) == LocalDate.now().toString()
         state = when {
-            asked -> shown(today)
-            today.yours.isEmpty() -> shown(today)
+            // Below this there is almost nothing to guess, and the day's question is kept.
+            asked || today.total < WORTH_GUESSING -> shown(today)
             state is TimeState.Guess -> state
             // Start at what is usual, in steps of a quarter hour.
             else -> TimeState.Guess(today.usual?.let { (it + 7) / STEP * STEP } ?: 60)
@@ -171,6 +171,12 @@ class TimeActivity : AppCompatActivity() {
         private const val KEY_REAL = "guess_real_minutes"
         private const val SKIPPED = -1L
         const val STEP = 15L
+        private const val WORTH_GUESSING = 15L
+
+        /** Today's time should stay hidden until the user has guessed it or skipped. */
+        fun guessDue(context: Context, minutes: Long): Boolean = minutes >= WORTH_GUESSING &&
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(KEY_DAY, null) != LocalDate.now().toString()
         private const val MOST_MINUTES = 24 * 60L
     }
 }

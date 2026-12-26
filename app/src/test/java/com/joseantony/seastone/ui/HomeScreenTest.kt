@@ -1,5 +1,7 @@
 package com.joseantony.seastone.ui
 
+import com.joseantony.seastone.ui.AppStone
+import androidx.compose.ui.test.onNodeWithText
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -39,6 +41,18 @@ class HomeScreenTest {
         show()
         listOf("linkTime", "linkSettings", "btnEmergency", "stone:a", "btnNightBanner").forEach { compose.tap(it) }
         assertEquals(listOf("time", "settings", "emergency", "app a", "night"), done)
+    }
+
+    @Test fun theTotalStaysHiddenUntilItIsGuessed() {
+        Robolectric.buildActivity(MainActivity::class.java).setup().visible().get().setContent {
+            HomeScreen(
+                Home.Stones(listOf(AppStone("a", "A", "Open")), null, null, false, today = "40 min", guess = true),
+                HomeActions()
+            )
+        }
+        compose.onNodeWithText("HOW LONG TODAY?").assertExists()
+        compose.onNodeWithText("Guess your time").assertExists()
+        compose.onNodeWithText("40 MIN\nTODAY").assertDoesNotExist()
     }
 
     @Test fun appsCanStillBeAddedWhileSealed() {

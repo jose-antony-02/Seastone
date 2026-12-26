@@ -53,8 +53,8 @@ class MainActivity : AppCompatActivity() {
     private val lockSetup = LockSetup(this)
 
     private var home by mutableStateOf<Home?>(null)
-    /** Today's time on the user's apps, once it has been read. */
-    private var today: String? = null
+    /** Today's minutes on the user's apps, once they have been read. */
+    private var todayMinutes: Long? = null
 
     companion object {
         const val PREFS_NAME = "SeastonePrefs"
@@ -156,7 +156,8 @@ class MainActivity : AppCompatActivity() {
                 emergency,
                 canSealAll = Blocker.leftToSeal(this).isNotEmpty(),
                 undoSeconds = undo,
-                today = today
+                today = todayMinutes?.let(TimeReport::used),
+                guess = todayMinutes?.let { TimeActivity.guessDue(this, it) } == true
             )
         }
 
@@ -174,14 +175,14 @@ class MainActivity : AppCompatActivity() {
     private fun readToday() {
         UsageHistory.background.execute {
             val read = try {
-                UsageHistory.history(this)?.let { TimeReport.used(it.last().minutes(Blocker.yourApps(this))) }
+                UsageHistory.history(this)?.last()?.minutes(Blocker.yourApps(this))
             } catch (e: RuntimeException) {
                 Log.w(TAG, "Could not read the usage records", e)
                 null
             }
             runOnUiThread {
-                if (read != today && !isDestroyed) {
-                    today = read
+                if (read != todayMinutes && !isDestroyed) {
+                    todayMinutes = read
                     updateUI()
                 }
             }

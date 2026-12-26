@@ -92,7 +92,9 @@ sealed interface Home {
         /** Seconds for which the last Seal all can be undone. */
         val undoSeconds: Int = 0,
         /** Today's time on the user's apps; null without Usage access. */
-        val today: String? = null
+        val today: String? = null,
+        /** Today's time is still to be guessed, so it is not shown. */
+        val guess: Boolean = false
     ) : Home
 }
 
@@ -194,10 +196,16 @@ private fun StonesScreen(home: Home.Stones, actions: HomeActions) = Screen {
     }
     val sealed = home.apps.count { it.sealed }
     Headline(
-        home.today?.let { "$it\ntoday" } ?: "${home.apps.size - sealed} awake\n$sealed sealed",
+        when {
+            home.guess -> "How long today?"
+            else -> home.today?.let { "$it\ntoday" } ?: "${home.apps.size - sealed} awake\n$sealed sealed"
+        },
         64, modifier = Modifier.padding(top = 12.dp)
     )
-    Link("See your time for each app", actions.time, Modifier.testTag("linkTime"))
+    Link(
+        if (home.guess) "Guess your time" else "See your time for each app",
+        actions.time, Modifier.testTag("linkTime")
+    )
     home.notice?.let { Label(it, body(17, weight = FontWeight.Bold), Modifier.padding(top = 8.dp)) }
     Spacer(Modifier.height(24.dp))
     if (largeText()) AppList(home, actions) else AppWall(home, actions)

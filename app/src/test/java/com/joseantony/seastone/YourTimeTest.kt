@@ -102,15 +102,41 @@ class YourTimeTest {
     )
 
     @Test fun theGuessIsAskedOnceADay() {
-        access(true)
-        install("com.video")
-        AppDatabase.getInstance(app).addBlockedApp("com.video")
+        usedToday(40)
         Robolectric.buildActivity(TimeActivity::class.java).setup()
         idle(100)
-        compose.onNodeWithTag("tvGuess", useUnmergedTree = true).assertTextEquals("1 H 00")
+        compose.onNodeWithTag("tvGuess", useUnmergedTree = true).assertTextEquals("1\u00a0H\u00a000")
         compose.tap("btnReveal")
         compose.onNodeWithTag("tvGuessResult").assertExists()
         compose.onNodeWithTag("btnWeek").assertExists()
+        org.junit.Assert.assertFalse(TimeActivity.guessDue(app, 40))
+    }
+
+    private fun usedToday(minutes: Long) {
+        access(true)
+        install("com.video")
+        AppDatabase.getInstance(app).addBlockedApp("com.video")
+        // Away from midnight, so that the visit is all of today.
+        advance(Math.floorMod(12 * 60 - minuteFromNow(0), 1440).toLong())
+        val now = com.joseantony.seastone.focus.TimeSource.System.now()
+        val manager = shadowOf(app.getSystemService(android.app.usage.UsageStatsManager::class.java))
+        manager.addEvent("com.video", now - minutes * 60_000, ACTIVITY_RESUMED)
+        manager.addEvent("com.video", now - 1000, ACTIVITY_PAUSED)
+    }
+
+    @Test fun withAlmostNothingToGuessItIsNotAsked() {
+        usedToday(5)
+        Robolectric.buildActivity(TimeActivity::class.java).setup()
+        idle(100)
+        compose.onNodeWithTag("btnReveal").assertDoesNotExist()
+        compose.onNodeWithTag("btnWeek").assertExists()
+        // The day's question is still there for later.
+        org.junit.Assert.assertTrue(TimeActivity.guessDue(app, 15))
+    }
+
+    @Test fun aGuessIsDueFrom15Minutes() {
+        org.junit.Assert.assertTrue(TimeActivity.guessDue(app, 20))
+        org.junit.Assert.assertFalse(TimeActivity.guessDue(app, 14))
     }
 
     @Test fun withoutAccessNothingIsAsked() {
