@@ -170,6 +170,6 @@ class CorrectnessTest {
         state.startSession(10)
         Robolectric.buildActivity(com.joseantony.seastone.ui.SettingsActivity::class.java).setup()
         compose.onNodeWithTag("switchProtection").assertIsOn().assertIsNotEnabled()
-        compose.onNodeWithTag("tvResetTime").assertTextContains("10 PM", substring = true)
+        compose.onNodeWithTag("tvResetTime").assertTextContains("10\u00a0PM", substring = true)
     }
 }
