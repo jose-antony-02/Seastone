@@ -11,6 +11,7 @@ import androidx.appcompat.app.AppCompatActivity
 import com.focusguard.R
 import com.focusguard.data.AppDatabase
 import com.focusguard.focus.Limits
+import com.focusguard.focus.counted
 
 /** Ten quiet seconds before an app set to "Pause first" opens. */
 class PauseActivity : AppCompatActivity() {
@@ -29,10 +30,10 @@ class PauseActivity : AppCompatActivity() {
         val limits = Limits.get(this)
         val usage = limits.usage(target)
         val limit = limits.limitFor(target)
-        val facts = mutableListOf("Opened ${times(usage.opens)} today")
+        val facts = mutableListOf("Opened ${counted(usage.opens, "time")} today")
         limit?.opens?.let { facts.add("Openings left: ${(it - usage.opens).coerceAtLeast(0)}") }
         limit?.minutes?.let {
-            facts.add("Time left: ${(it - usage.usedMillis / 60_000).coerceAtLeast(0)} minutes")
+            facts.add("Time left: ${counted(limits.minutesLeft(target) ?: 0, "minute")}")
         }
         findViewById<TextView>(R.id.tvPauseName).text = "Do you want ${label(target)}?"
         findViewById<TextView>(R.id.tvPauseFacts).text = facts.joinToString("\n")
@@ -85,8 +86,6 @@ class PauseActivity : AppCompatActivity() {
         super.onDestroy()
         timer?.cancel()
     }
-
-    private fun times(count: Int) = if (count == 1) "1 time" else "$count times"
 
     private fun label(packageName: String): String = try {
         packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()

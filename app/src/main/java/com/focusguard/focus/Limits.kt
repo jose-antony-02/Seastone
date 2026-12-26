@@ -247,6 +247,14 @@ class Limits(private val prefs: SharedPreferences, private val clock: DayClock) 
         save(packageName)
     }
 
+    /** Whole minutes left of the time limit, rounded up; null without one. */
+    @Synchronized
+    fun minutesLeft(packageName: String): Long? {
+        val minutes = limitFor(packageName)?.minutes ?: return null
+        val left = minutes * MINUTE - usage(packageName).usedMillis
+        return (left.coerceAtLeast(0) + MINUTE - 1) / MINUTE
+    }
+
     /** True once a day, when five minutes or less are left. */
     @Synchronized
     fun takeWarning(packageName: String): Boolean {

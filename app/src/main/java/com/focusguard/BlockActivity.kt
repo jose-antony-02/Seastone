@@ -11,6 +11,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import com.focusguard.focus.Limits
 import com.focusguard.focus.Verdict
+import com.focusguard.focus.counted
 import com.focusguard.ui.EmergencyOverrideActivity
 
 class BlockActivity : AppCompatActivity() {
@@ -63,9 +64,9 @@ class BlockActivity : AppCompatActivity() {
     private fun sealedMessage(packageName: String, appName: String, reason: Verdict): String {
         val limits = Limits.get(this)
         val used = if (reason == Verdict.SEALED_TIME) {
-            "You used your ${limits.limitFor(packageName)?.minutes} minutes."
+            "You used your ${counted(limits.limitFor(packageName)?.minutes ?: 0, "minute")}."
         } else {
-            "You opened it ${limits.usage(packageName).opens} times today."
+            "You opened it ${counted(limits.usage(packageName).opens, "time")} today."
         }
         val inList = packageName in limits.emergencyApps()
         val button = findViewById<Button>(R.id.btnBlockEmergency)

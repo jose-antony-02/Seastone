@@ -16,6 +16,7 @@ import com.focusguard.focus.FocusState
 import com.focusguard.focus.Limit
 import com.focusguard.focus.Limits
 import com.focusguard.focus.UsageHistory
+import com.focusguard.focus.counted
 import com.focusguard.service.FocusGuardAccessibilityService
 
 /** The daily limit for one app. */
@@ -52,7 +53,7 @@ class LimitActivity : AppCompatActivity() {
     private fun averageText(): String {
         val average = UsageHistory.averageMinutes(this, target)
             ?: return "Allow Usage access in Settings to see how long you use it."
-        return "You used it about $average minutes a day this week."
+        return "You used it about ${counted(average, "minute")} a day this week."
     }
 
     private fun fill(limit: Limit) {

@@ -308,7 +308,9 @@ class FocusGuardAccessibilityService : AccessibilityService() {
 
     private fun timeUse(packageName: String) = safely(Unit) {
         limits.seen(packageName)
-        if (limits.takeWarning(packageName)) NotificationHelper(this).showFiveMinutesLeft(packageName)
+        if (limits.takeWarning(packageName)) {
+            limits.minutesLeft(packageName)?.let { NotificationHelper(this).showTimeLeft(packageName, it) }
+        }
     }
 
     /** Opened over the app. If Android refuses, the app stays usable and we try again. */

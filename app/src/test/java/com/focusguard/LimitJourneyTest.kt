@@ -12,6 +12,7 @@ import android.content.Context
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
@@ -84,6 +85,16 @@ class LimitJourneyTest {
         assertTrue(homes() > 0)
         idle(800)
         assertEquals(BlockActivity::class.java.name, started())
+    }
+
+    @Test fun theWarningSaysTheMinutesReallyLeft() {
+        limits.setLimit("com.video", Limit(minutes = 1))
+        use("com.video", 2)
+        val notes = shadowOf(app.getSystemService(NotificationManager::class.java))
+        assertEquals(
+            "1 minute left",
+            notes.allNotifications.single().extras.getString(Notification.EXTRA_TITLE)
+        )
     }
 
     @Test fun aFullLockWinsOverUnusedMinutes() {
