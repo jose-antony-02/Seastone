@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.view.View
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import com.joseantony.seastone.ui.EmergencyPlan
+import com.joseantony.seastone.ui.EmergencyScreen
 import com.joseantony.seastone.ui.PauseScreen
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -38,6 +40,15 @@ class ScreenshotTest {
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
             assertTrue(file.length() > 0)
         }
+    }
+
+    @Test fun night() = shoot("11-night-seal") { NightScreen("10 AM", "8 h 40 min to go", {}, {}, {}) }
+
+    @Test fun emergencyWait() = shoot("09-emergency-wait") {
+        EmergencyScreen(
+            EmergencyPlan(listOf("Gallery", "Gmail", "Maps"), listOf("Instagram", "YouTube", "Reddit"), 2),
+            42, {}, {}, {}
+        )
     }
 
     @Test fun pause() = shoot("07-pause-first") {

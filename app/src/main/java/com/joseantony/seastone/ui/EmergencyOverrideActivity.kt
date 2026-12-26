@@ -1,92 +1,99 @@
 package com.joseantony.seastone.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.CountDownTimer
-import android.view.View
 import android.view.WindowManager
-import android.widget.Button
-import android.widget.ProgressBar
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
-import com.joseantony.seastone.R
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.joseantony.seastone.data.AppDatabase
 import com.joseantony.seastone.focus.FocusController
 import com.joseantony.seastone.focus.FocusState
 import com.joseantony.seastone.focus.Limits
 import com.joseantony.seastone.focus.NightScreens
+import com.joseantony.seastone.focus.counted
+import com.joseantony.seastone.ui.theme.BigButton
+import com.joseantony.seastone.ui.theme.HexStone
+import com.joseantony.seastone.ui.theme.Honeycomb
+import com.joseantony.seastone.ui.theme.Label
+import com.joseantony.seastone.ui.theme.Screen
+import com.joseantony.seastone.ui.theme.Sea
+import com.joseantony.seastone.ui.theme.body
+import com.joseantony.seastone.ui.theme.display
+import com.joseantony.seastone.ui.theme.largeText
+
+/** What the emergency screen says will happen. */
+data class EmergencyPlan(
+    /** Names of the apps that will open. */
+    val opens: List<String>,
+    /** Names of some apps that stay sealed. */
+    val stays: List<String>,
+    val usesLeft: Int
+) {
+    val somethingToOpen: Boolean get() = opens.isNotEmpty() && usesLeft > 0
+}
 
 class EmergencyOverrideActivity : AppCompatActivity() {
 
     private lateinit var database: AppDatabase
-    private lateinit var tvEmergencyTitle: TextView
-    private lateinit var tvEmergencyMessage: TextView
-    private lateinit var btnConfirmOverride: Button
-    private lateinit var btnCancel: Button
-    private lateinit var progressBar: ProgressBar
 
     private var waitTimer: CountDownTimer? = null
-    private var canOverride = false
-    private val WAIT_SECONDS = 60 // Must wait 60 seconds for emergency override
+    private var secondsLeft by mutableStateOf(WAIT_SECONDS)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_emergency_override)
-
         database = AppDatabase.getInstance(this)
-
-        tvEmergencyTitle = findViewById(R.id.tvEmergencyTitle)
-        tvEmergencyMessage = findViewById(R.id.tvEmergencyMessage)
-        btnConfirmOverride = findViewById(R.id.btnConfirmOverride)
-        btnCancel = findViewById(R.id.btnCancel)
-        progressBar = findViewById(R.id.progressBarEmergency)
-
-        btnConfirmOverride.isEnabled = false
-        btnConfirmOverride.alpha = 0.5f
+        val plan = plan()
+        setContent {
+            EmergencyScreen(plan, secondsLeft, { finish() }, ::openDialer) {
+                if (secondsLeft <= 0 && plan.somethingToOpen) performEmergencyOverride()
+            }
+        }
 
         // Back does nothing: wait, or choose Cancel.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = Unit
         })
 
-        btnCancel.setOnClickListener {
-            finish()
+        if (plan.somethingToOpen) {
+            // The 60 second wait is longer than many screen timeouts.
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            startWaitTimer()
         }
-
-        btnConfirmOverride.setOnClickListener {
-            if (canOverride) {
-                performEmergencyOverride()
-            }
-        }
-
-        // The 60 second wait is longer than many screen timeouts.
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        showWhatWillOpen()
-        startWaitTimer()
     }
 
-    private var somethingToOpen = false
-
-    private fun showWhatWillOpen() {
+    private fun plan(): EmergencyPlan {
         val limits = Limits.get(this)
-        val names = limits.emergencyApps().mapNotNull { name ->
-            try {
-                packageManager.getApplicationLabel(packageManager.getApplicationInfo(name, 0)).toString()
-            } catch (e: PackageManager.NameNotFoundException) {
-                null // No longer installed.
-            }
-        }.sorted()
-        val left = limits.emergencyUsesLeft()
-        somethingToOpen = names.isNotEmpty() && left > 0
-        findViewById<TextView>(R.id.tvEmergencyApps).text = when {
-            left <= 0 -> "No uses left today. Calls still work."
-            names.isEmpty() -> "Your Emergency apps list is empty. Calls still work."
-            else -> "These apps will open for 30 minutes:\n" + names.joinToString("\n") +
-                "\n\nEverything else stays closed.\nUses left today: $left"
-        }
+        val emergency = limits.emergencyApps()
+        val sealed = (database.getBlockedApps() + limits.limitedApps()) - emergency
+        return EmergencyPlan(names(emergency), names(sealed), limits.emergencyUsesLeft())
     }
+
+    /** The names of the apps that are still installed. */
+    private fun names(apps: Set<String>): List<String> = apps.mapNotNull { name ->
+        try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(name, 0)).toString()
+        } catch (e: PackageManager.NameNotFoundException) {
+            null
+        }
+    }.sorted()
 
     override fun onStart() {
         super.onStart()
@@ -99,27 +106,24 @@ class EmergencyOverrideActivity : AppCompatActivity() {
     }
 
     private fun startWaitTimer() {
-        tvEmergencyMessage.text = "Please wait $WAIT_SECONDS seconds and think about what you need."
-
-        waitTimer = object : CountDownTimer((WAIT_SECONDS * 1000).toLong(), 1000) {
+        waitTimer = object : CountDownTimer(WAIT_SECONDS * 1000L, 1000) {
             override fun onTick(millisUntilFinished: Long) {
-                val secondsRemaining = (millisUntilFinished / 1000).toInt()
-                progressBar.progress = (WAIT_SECONDS - secondsRemaining)
-                tvEmergencyMessage.text = "Please wait $secondsRemaining seconds and think about what you need."
+                secondsLeft = ((millisUntilFinished + 999) / 1000).toInt()
             }
 
             override fun onFinish() {
-                canOverride = somethingToOpen
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                btnConfirmOverride.isEnabled = canOverride
-                btnConfirmOverride.alpha = if (canOverride) 1.0f else 0.5f
-                tvEmergencyMessage.text = "The wait is over."
-                progressBar.visibility = View.GONE
+                secondsLeft = 0
             }
         }.start()
+    }
 
-        progressBar.max = WAIT_SECONDS
-        progressBar.progress = 0
+    private fun openDialer() {
+        try {
+            startActivity(Intent(Intent.ACTION_DIAL))
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(this, "No phone app found", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun performEmergencyOverride() {
@@ -145,4 +149,76 @@ class EmergencyOverrideActivity : AppCompatActivity() {
         super.onDestroy()
         waitTimer?.cancel()
     }
+
+    private companion object {
+        const val WAIT_SECONDS = 60
+    }
+}
+
+@Composable
+fun EmergencyScreen(
+    plan: EmergencyPlan,
+    secondsLeft: Int,
+    onCancel: () -> Unit,
+    onCall: () -> Unit,
+    onOpen: () -> Unit
+) = Screen(Sea.Dark) {
+    val waiting = plan.somethingToOpen && secondsLeft > 0
+    val ready = plan.somethingToOpen && secondsLeft <= 0
+    Spacer(Modifier.height(24.dp))
+    when {
+        waiting -> {
+            Label("EMERGENCY OPENS IN", display(30, Sea.Stone, lineHeight = 1f))
+            Label("$secondsLeft", display(190, Sea.Lime, lineHeight = 1f), Modifier.testTag("tvEmergencyCount"))
+            Label("${if (secondsLeft == 1) "second" else "seconds"}. Take a breath. Is it a real emergency?", body(18, Sea.Stone))
+        }
+        ready -> {
+            Label("THE WAIT IS OVER", display(48, Sea.Stone, lineHeight = 1f))
+            Label("Do you still need it?", body(18, Sea.Stone), Modifier.padding(top = 12.dp))
+        }
+        else -> {
+            Label("NOTHING TO OPEN", display(48, Sea.Stone, lineHeight = 1f))
+            val why = if (plan.usesLeft <= 0) "No uses left today." else "Your Emergency apps list is empty."
+            Label("$why Calls still work.", body(18, Sea.Stone), Modifier.padding(top = 12.dp))
+        }
+    }
+    if (plan.somethingToOpen) {
+        Label(
+            "These will open for 30 minutes", body(18, Sea.Stone, FontWeight.Bold),
+            Modifier.padding(top = 32.dp, bottom = 20.dp)
+        )
+        if (largeText()) {
+            plan.opens.forEach { Label(it, body(18, Sea.Lime, FontWeight.Bold)) }
+        } else {
+            Honeycomb(plan.opens.chunked(3).map { it.size }, 56.dp) {
+                plan.opens.forEach { name ->
+                    HexStone(56.dp, Sea.Lime) {
+                        Label(
+                            name, body(16, Sea.Dark, FontWeight.Bold),
+                            Modifier.padding(horizontal = 4.dp), TextAlign.Center
+                        )
+                    }
+                }
+            }
+        }
+        val named = plan.stays.take(3).joinToString(", ")
+        val stays = if (named.isEmpty()) "Everything else" else "$named and everything else"
+        Label("Stays sealed: $stays.", body(17, Sea.Stone), Modifier.padding(top = 24.dp))
+        Label(
+            "You have ${counted(plan.usesLeft, "emergency use")} left today.",
+            body(17, Sea.Stone), Modifier.padding(top = 16.dp)
+        )
+    }
+    Spacer(Modifier.weight(1f))
+    Spacer(Modifier.height(24.dp))
+    if (ready) {
+        BigButton("Open the apps", Sea.Lime, Sea.Dark, onOpen, Modifier.testTag("btnConfirmOverride"))
+        Spacer(Modifier.height(12.dp))
+    }
+    BigButton(
+        "I can wait. Cancel", if (ready) Sea.Dark else Sea.Lime, if (ready) Sea.Stone else Sea.Dark,
+        onCancel, Modifier.fillMaxWidth().testTag("btnCancel"), outline = if (ready) Sea.Line else null
+    )
+    Spacer(Modifier.height(12.dp))
+    BigButton("Call someone", Sea.DarkStone, Sea.Stone, onCall, Modifier.testTag("btnCall"))
 }
