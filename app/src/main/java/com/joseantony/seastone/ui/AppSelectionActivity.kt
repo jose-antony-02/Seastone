@@ -231,6 +231,9 @@ fun PickScreen(
     )
     Spacer(Modifier.height(12.dp))
     LazyColumn(Modifier.weight(1f)) {
+        if (rows.isEmpty() && query.isNotBlank() && status == null) {
+            item { Label("No app with that name.", body(17)) }
+        }
         items(rows, key = { it.packageName }) { row ->
             CheckRow(
                 row.name, row.note, row.ticked, { onToggle(row.packageName, it) },

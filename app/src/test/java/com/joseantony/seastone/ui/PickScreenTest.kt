@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import com.joseantony.seastone.MainActivity
 import com.joseantony.seastone.tap
 import org.junit.Assert.assertEquals
@@ -36,6 +37,13 @@ class PickScreenTest {
         compose.onNodeWithTag("app:a").assertIsOn()
         compose.onNodeWithTag("app:b").assertIsOff()
         assertEquals(emptyList<String>(), toggles)
+    }
+
+    @Test fun aSearchWithNoMatchSaysSo() {
+        Robolectric.buildActivity(MainActivity::class.java).setup().get().setContent {
+            PickScreen(emptyList(), "", null, "zzz", 0, {}, { _, _ -> }, {}, {})
+        }
+        compose.onNodeWithText("No app with that name.").assertExists()
     }
 
     @Test fun tappingARowTogglesOnlyThatApp() {
