@@ -34,6 +34,13 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    buildFeatures {
+        compose = true
+    }
+    composeOptions {
+        // The compiler that matches Kotlin 1.9.22.
+        kotlinCompilerExtensionVersion = "1.5.10"
+    }
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
@@ -49,6 +56,15 @@ dependencies {
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")
     implementation("androidx.cardview:cardview:1.0.0")
     implementation("androidx.recyclerview:recyclerview:1.3.2")
+
+    // Screens
+    val compose = platform("androidx.compose:compose-bom:2024.02.02")
+    implementation(compose)
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.activity:activity-compose:1.8.2")
+    testImplementation(compose)
+    testImplementation("androidx.compose.ui:ui-test-junit4")
 
     // Chart library for statistics
     implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
