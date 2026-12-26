@@ -24,7 +24,7 @@ Do the steps in order. Keep another phone or a clock nearby. If you get stuck, r
 10. Tap **Start Focus Mode**. The first time, it asks about protection: tap **Protect**. On Android 13 or newer it then asks about notifications: allow them.
 11. Open a blocked app five times: from its icon, from recent apps and from a notification. Each time you end up on the blocked message or home screen. The "Blocked" count goes up each time.
 12. In **Manage Apps**, try to untick a blocked app, use **Unblock All**, and search then untick. The apps stay blocked. Ticking a new app works.
-13. Use **Emergency Override** and wait 60 seconds. Blocked apps open. You still cannot take apps off the list.
+13. Put one blocked app on **Settings > Emergency apps** before starting Focus Mode. Use **Emergency access** and wait 60 seconds. Only that app opens; the other blocked app stays closed. You still cannot take apps off the list.
 14. Restart the phone during Focus Mode. Blocking carries on without opening FocusGuard.
 15. At the reset time, blocking stops by itself.
 16. The app list shows built-in apps such as YouTube, Messages, Calendar and Google. It does not show Settings, Phone, Camera or WebView. After **Block All**, Settings, Phone, Camera and emergency information still open.
@@ -37,7 +37,7 @@ Do the steps in order. Keep another phone or a clock nearby. If you get stuck, r
 
 21. With nothing locked, the widget's **Start** button starts Focus Mode. Then it says **Open** and cannot stop it.
 22. With nothing locked, switch accessibility off. The widget says **Open**, not **Start**. Switch it back on.
-23. The widget shows a session, Night Lock and an emergency pause.
+23. The widget shows a session, Night Lock and "Emergency apps open until".
 
 ## E. Protection (start a 10 minute session)
 
@@ -49,7 +49,7 @@ Do the steps in order. Keep another phone or a clock nearby. If you get stuck, r
 
 ## F. Night Lock
 
-29. Tap **Test for 5 minutes**. Only **Call**, **Emergency access** and **Lock phone** are offered. Other apps and Settings are blocked.
+29. Tap **Test for 5 minutes**. Only **Call**, **Emergency access** and **Lock phone** are offered. Other apps and Settings are blocked. Use emergency access: the Emergency apps open from the home screen, everything else stays blocked, and so does an app you install now.
 30. During the test: take a phone call, open the emergency call screen (do not dial), type with the keyboard, and let an alarm ring and stop it.
 31. Set Night Lock to start in 15 minutes. A reminder comes 10 minutes before. Change the start time and check that the reminder moves.
 32. Leave it on overnight and restart once. It still locks, and it ends on time. The next evening it reminds you and locks again.
@@ -64,3 +64,22 @@ Do the steps in order. Keep another phone or a clock nearby. If you get stuck, r
 ## H. Uninstall
 
 37. With no lock running, turn off device admin, then uninstall. It removes normally.
+
+## I. Daily limits (needs the accessibility service)
+
+38. **Emergency apps** (Settings): check which apps are already ticked. Write down which of gallery, email, maps and messages were found. No browser is ticked. Tap **Done**, then tick another app: it says **Starts tomorrow**.
+39. Give an app 7 minutes. Use it: at 2 minutes a reminder says 5 minutes are left. At 7 minutes it closes with "You used your 7 minutes. It opens again at midnight." Check it stays closed from the icon, recent apps and a notification.
+40. Use a limited app for 2 minutes, lock the screen for 10 minutes, come back. The pause screen or limit screen shows about 2 minutes used, not 12.
+41. While using a limited app, pull down notifications and type. Nothing changes.
+42. Turn on **Pause first**. Opening the app shows the countdown. **Never mind** goes Home. **Open** works only after 10 seconds. Leave and return within 30 seconds: no pause. Wait a minute: pause again. Try opening from a notification too.
+43. Give an app 2 openings. Open it twice (more than 30 seconds apart). The third time it is closed.
+44. Raise a limit: it says **Starts tomorrow**, and **Cancel** works. Lower it: it applies at once.
+45. Start Focus Mode with a limited app on the block list and minutes left: it is blocked.
+46. Use emergency access 3 times in a day. The fourth is refused. Phone calls still work.
+47. Leave a limited app open across midnight. It counts for the new day and a used-up app opens again.
+48. Restart the phone, or force stop FocusGuard with protection off: used minutes are still there.
+49. Android 13 or newer, with internet: after an app is used up, set the clock one day ahead, then one day back. It stays closed both times.
+50. During a call made inside a limited app (for example a chat app), let the limit run out. The call is not cut off.
+51. Split screen and a floating video window: note what gets counted.
+52. With Usage access allowed, the limit screen shows the average minutes a day.
+53. After a day with limits, look at the battery use of FocusGuard and write it down.

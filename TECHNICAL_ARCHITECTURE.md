@@ -8,6 +8,7 @@ Think of FocusGuard as a doorkeeper for your phone.
 2. It writes down when each lock ends, so a restart does not make it forget.
 3. Android tells it when an app opens on screen (through the accessibility service).
 4. If that app is on the list and a lock is running, FocusGuard sends you to the home screen and shows a "blocked" message.
+   - An app can also have a daily allowance, like screen-time pocket money. When it is spent, the app stays closed until midnight.
 5. At night, Night Lock turns this round: only the important things, like calls and alarms, are let through.
 
 The rest of this page is for developers.
@@ -19,17 +20,23 @@ UI (activities, widget) ─┐
 Accessibility service ───┼──> FocusState ──> SharedPreferences
 Alarm receivers ─────────┘        │
                                   └──> FocusLog (AppDatabase: block list, statistics)
+Accessibility service, screens ──> Limits ──> SharedPreferences ("SeastoneLimits")
 ```
 
 There is no server and no database library. Everything is stored in SharedPreferences.
 
 ## State (`focus/`)
 
-`FocusState` is the only source of truth for locks. A lock is an end time or a recurring window (`LockReason`), so it is correct after a restart without any service having to run.
+`FocusState` is the only source of truth for locks and `Limits` for daily limits, Emergency apps and emergency uses. A lock is an end time or a recurring window (`LockReason`), so it is correct after a restart without any service having to run.
 
 | File | Job |
 |---|---|
-| `FocusState` | Focus, session, emergency override, Night Lock and protection settings; clock correction |
+| `FocusState` | Focus, session, emergency access, Night Lock and protection settings; clock correction |
+| `Limits` | Limits, pending changes, time and openings counted, Emergency apps, 3 uses a day |
+| `AppRules` | Pure decision for one app: allow, locked, used up or pause |
+| `Deadline` | "Until midnight" that cannot last more than one real day |
+| `UsageHistory` | Android's usage records: weekly average and missed time |
+| `DefaultEmergencyApps` | The starting Emergency list |
 | `NightLock` | The daily window |
 | `NightRules` | Pure decision: allow, show the Night screen or lock; fail-safe limits |
 | `TamperRules` | Pure decision: does this screen switch FocusGuard off |
@@ -43,7 +50,7 @@ There is no server and no database library. Everything is stored in SharedPrefer
 
 ## Enforcement
 
-`FocusGuardAccessibilityService` handles window changes and also checks the active window once a second while something is locked.
+`FocusGuardAccessibilityService` handles window changes and also checks the active window once a second while something is locked or a limited app is in front, and every 10 seconds while limits exist. With no limits there is no extra work.
 
 Asking for the active window (`getRootInActiveWindow`) waits up to 5 seconds for a reply from the front app's UI thread ([client](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/view/accessibility/AccessibilityInteractionClient.java), [controller](https://android.googlesource.com/platform/frameworks/base/+/refs/heads/main/core/java/android/view/AccessibilityInteractionController.java)), which is slow while an app is starting. So:
 
@@ -56,7 +63,10 @@ Order of checks:
 
 1. Night Lock: only the phone, keyboard, system dialogs and ringing alarm apps are allowed.
 2. Protection: go Home from a page that would disable FocusGuard.
-3. Block list: go Home, then show `BlockActivity`.
+3. Block list (`AppRules`): always open or an Emergency app during emergency access, then locked, then (unless on a call) used up, then pause.
+4. Locked or used up: go Home, then show `BlockActivity`. Pause: show `PauseActivity` over the app. Otherwise, time the app if it has a limit.
+
+A lock stays on during emergency access; the access is decided app by app.
 
 Never blocked, whatever the list says (`Blocker.neverBlocked`): FocusGuard, the launcher, keyboards, dialers, contacts, camera, system UI, emergency apps and Settings. The Settings exception keeps Wi-Fi, accessibility and emergency settings reachable. The Google app can be blocked. A clock app is let through while an alarm rings.
 
@@ -67,6 +77,14 @@ Night Lock limits its own screen locking and suspends itself after repeated fail
 ## Design decisions
 
 **Clock changes.** When a lock is set up while nothing else is locked, the difference between the phone clock and Android's network time is stored. If the clock later runs further ahead of network time than that (more than 5 minutes), the extra is subtracted. Corrections towards network time, time zone travel and restarts change nothing, so a lock is never extended past its true end. Without network time the phone clock is trusted. Android documents that [`currentNetworkTimeClock`](https://developer.android.com/reference/android/os/SystemClock) is not suitable for security, so this only deters. `elapsedRealtime` alone was rejected because it cannot span a restart.
+
+**Limit time.** Time is measured with `elapsedRealtime` between sightings of the app, never from the wall clock. A gap over 15 seconds counts as at most 15. It is saved every 5 seconds, so a killed process loses little. Screen off or lock screen stops the count. Time across midnight is split, and the new day starts fresh even if the app stayed open.
+
+**Limit days and the clock.** "Today" and "starts tomorrow" are stored as deadlines at the next local midnight, checked against the corrected time above. Once limits exist, the stored clock difference can only move towards network time, so moving the clock and then starting a lock does not win a new day. If a deadline is more than 25 hours away (the clock was set far back), it ends after 24 real hours instead.
+
+**First setup marker.** A stored flag, `setup_finished`, set once and never removed by the app. Only clearing the app's data resets it, and that removes the limits too.
+
+**Failing open.** An error in the limit code lets the app open. Calls, the dialer, keyboards, system parts, emergency apps and a clock with a ringing alarm are never limited.
 
 **Protection.** Matching is deliberately narrow and allows when unsure: FocusGuard's own accessibility or admin text; its name together with a force stop, uninstall or clear data button (labels read from the Settings app, so they follow the phone's language); or an uninstall screen naming it. Lists and other apps' pages are not matched. It is off unless chosen.
 
