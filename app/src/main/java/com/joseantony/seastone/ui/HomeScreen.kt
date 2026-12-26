@@ -225,7 +225,8 @@ private fun StonesScreen(home: Home.Stones, actions: HomeActions) = Screen {
     Spacer(Modifier.weight(1f))
     Spacer(Modifier.height(16.dp))
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
-        Link("Seal for a short time", actions.timer, Modifier.testTag("linkTimer"))
+        // With everything sealed already, a timer would add nothing.
+        if (home.canSealAll) Link("Seal for a short time", actions.timer, Modifier.testTag("linkTimer"))
         if (home.emergency) Link("Emergency", actions.emergency, Modifier.testTag("btnEmergency"))
     }
     Spacer(Modifier.height(8.dp))

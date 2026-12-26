@@ -55,6 +55,17 @@ class HomeScreenTest {
         compose.onNodeWithText("40 MIN\nTODAY").assertDoesNotExist()
     }
 
+    @Test fun noShortSealIsOfferedOnceEverythingIsSealed() {
+        Robolectric.buildActivity(MainActivity::class.java).setup().visible().get().setContent {
+            HomeScreen(
+                Home.Stones(listOf(AppStone("a", "A", "Sealed", 1f, true)), null, null, false, canSealAll = false),
+                HomeActions()
+            )
+        }
+        compose.onNodeWithTag("linkTimer").assertDoesNotExist()
+        compose.onNodeWithText("Tap a sealed app to unseal it.").assertExists()
+    }
+
     @Test fun appsCanStillBeAddedWhileSealed() {
         Robolectric.buildActivity(MainActivity::class.java).setup().visible().get().setContent {
             HomeScreen(
