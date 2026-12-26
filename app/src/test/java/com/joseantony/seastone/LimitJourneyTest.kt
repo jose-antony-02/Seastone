@@ -9,6 +9,12 @@ import android.provider.AlarmClock
 import android.content.IntentFilter
 import android.os.SystemClock
 import android.content.Context
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import org.junit.Rule
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.app.AlarmManager
@@ -17,7 +23,6 @@ import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
 import android.media.AudioManager
-import android.widget.Button
 import android.widget.TextView
 import com.joseantony.seastone.data.AppDatabase
 import com.joseantony.seastone.focus.FocusState
@@ -42,6 +47,8 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LimitJourneyTest {
+    @get:Rule val compose = createEmptyComposeRule()
+
     private lateinit var database: AppDatabase
     private val state get() = FocusState.get(app)
     private val limits get() = Limits.get(app)
@@ -166,18 +173,17 @@ class LimitJourneyTest {
         service.open("com.social")
         assertEquals(PauseActivity::class.java.name, started())
         val screen = pause("com.social")
-        val open = screen.findViewById<Button>(R.id.btnPauseOpen)
-        assertFalse(open.isEnabled)
+        val open = compose.onNodeWithTag("btnPauseOpen")
+        open.assertIsNotEnabled()
         // Robolectric does not run countdown timers, so this one is driven by hand.
         val field = PauseActivity::class.java.getDeclaredField("timer").apply { isAccessible = true }
         val timer = shadowOf(field.get(screen) as android.os.CountDownTimer)
         timer.invokeTick(8_500)
-        assertEquals("Open in 9", open.text.toString())
-        assertFalse(open.isEnabled)
+        open.assertTextEquals("Open in 9 seconds").assertIsNotEnabled()
         timer.invokeFinish()
-        assertTrue(open.isEnabled)
+        open.assertIsEnabled()
         assertEquals(10_000L, PauseActivity.WAIT_MILLIS)
-        open.performClick()
+        compose.tap("btnPauseOpen")
         assertEquals(1, limits.usage("com.social").opens)
         advance(0)
         service.open("com.social")
@@ -194,7 +200,7 @@ class LimitJourneyTest {
     @Test fun neverMindIsCountedAndOpensNothing() {
         limits.setLimit("com.social", Limit(pause = true))
         val screen = pause("com.social")
-        screen.findViewById<Button>(R.id.btnPauseNeverMind).performClick()
+        compose.tap("btnPauseNeverMind")
         assertEquals(1, database.getDailyStats().neverMinds)
         assertEquals(0, limits.usage("com.social").opens)
         assertTrue(screen.isFinishing)

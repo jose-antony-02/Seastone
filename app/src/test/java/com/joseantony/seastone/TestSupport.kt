@@ -14,6 +14,8 @@ import com.joseantony.seastone.focus.NightGuard
 import com.joseantony.seastone.focus.NightScreens
 import com.joseantony.seastone.focus.TimeSource
 import com.joseantony.seastone.service.SeastoneAccessibilityService
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowSystemClock
@@ -70,4 +72,10 @@ fun grantRequiredPermissions() {
         .apply { isAccessible = true; set(info, resolve) }
     shadowOf(app.getSystemService(AccessibilityManager::class.java))
         .setEnabledAccessibilityServiceList(listOf(info))
+}
+
+/** Taps what has [tag], wherever it has scrolled to, like View.performClick did. */
+fun androidx.compose.ui.test.junit4.ComposeTestRule.tap(tag: String) {
+    onNodeWithTag(tag).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    waitForIdle()
 }
