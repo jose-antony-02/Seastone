@@ -1,5 +1,8 @@
 package com.joseantony.seastone.ui.theme
 
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
 import android.app.Activity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -192,10 +195,48 @@ fun Label(
     align: TextAlign = TextAlign.Start
 ) = BasicText(text, modifier, style.copy(textAlign = align))
 
+/**
+ * Text that gets smaller instead of breaking inside a word. Words that are
+ * joined with a no-break space, as in "12:15 AM", stay on one line together.
+ * [box] places it; [modifier] belongs to the text itself.
+ */
+@Composable
+fun FitText(
+    text: String,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    box: Modifier = Modifier,
+    align: TextAlign = TextAlign.Start,
+    maxLines: Int = Int.MAX_VALUE,
+    smallest: Float = 0.3f
+) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(box, propagateMinConstraints = true) {
+        fun sized(scale: Float) = style.copy(
+            textAlign = align,
+            fontSize = style.fontSize * scale,
+            lineHeight = if (style.lineHeight.isSpecified) style.lineHeight * scale else style.lineHeight
+        )
+        val words = text.split(' ', '\n')
+        fun fits(scale: Float) = !constraints.hasBoundedWidth || words.all {
+            measurer.measure(it, sized(scale), softWrap = false, maxLines = 1).size.width <= constraints.maxWidth
+        }
+        // Tried out step by step: large text sizes do not shrink in proportion.
+        var scale = 1f
+        while (scale > smallest && !fits(scale)) scale = (scale * 0.92f).coerceAtLeast(smallest)
+        // A word too long even for the smallest size is cut short, not broken.
+        val whole = fits(scale)
+        BasicText(
+            text, modifier, sized(scale), softWrap = whole, overflow = TextOverflow.Ellipsis,
+            maxLines = if (whole) maxLines else 1
+        )
+    }
+}
+
 /** A big headline, announced to screen readers as one. */
 @Composable
 fun Headline(text: String, size: Int = 56, color: Color = Sea.Dark, modifier: Modifier = Modifier) =
-    BasicText(text.uppercase(), modifier.semantics { heading() }, display(size, color))
+    FitText(text.uppercase(), display(size, color), Modifier.semantics { heading() }, modifier)
 
 /**
  * A full screen. It scrolls when the text is large, and a Spacer with weight
@@ -241,7 +282,7 @@ fun Brand(color: Color = Sea.Dark, links: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         StoneMark(36.dp)
         Spacer(Modifier.width(10.dp))
-        Label("Seastone", body(18, color, FontWeight.Bold), Modifier.weight(1f))
+        FitText("Seastone", body(18, color, FontWeight.Bold), box = Modifier.weight(1f))
         if (!large) links()
     }
     if (large) Row(Modifier.fillMaxWidth()) { links() }
@@ -254,7 +295,7 @@ fun Link(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color
         modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center
-    ) { Label(text, body(16, color, FontWeight.Bold)) }
+    ) { FitText(text, body(16, color, FontWeight.Bold)) }
 }
 
 @Composable
@@ -262,7 +303,7 @@ fun BackLink(text: String, onClick: () -> Unit, color: Color = Sea.Dark) {
     Box(
         Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClickLabel = "Go back to $text", onClick = onClick),
         contentAlignment = Alignment.CenterStart
-    ) { Label("\u2190 $text", body(16, color, FontWeight.Bold)) }
+    ) { FitText("\u2190 $text", body(16, color, FontWeight.Bold)) }
 }
 
 @Composable
@@ -311,7 +352,7 @@ fun CheckRow(
 ) {
     Card(modifier.toggleable(checked, enabled = enabled, role = role, onValueChange = onChange)) {
         Column(Modifier.weight(1f)) {
-            Label(title, body(18, weight = FontWeight.Bold))
+            FitText(title, body(18, weight = FontWeight.Bold))
             if (note != null) Label(note, body(15))
         }
         Box(Modifier.clearAndSetSemantics { }) { HexMark(checked) }

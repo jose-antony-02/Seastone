@@ -1,5 +1,6 @@
 package com.joseantony.seastone.ui
 
+import com.joseantony.seastone.ui.theme.FitText
 import android.os.Bundle
 import android.os.CountDownTimer
 import android.widget.Toast
@@ -173,7 +174,10 @@ fun SessionScreen(
         Label("Or choose", body(17, weight = FontWeight.Bold), Modifier.padding(top = 24.dp, bottom = 12.dp))
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             BigButton("\u22125", Sea.Light, Sea.Dark, { onMinutes(minutes - 5) }, Modifier.weight(1f))
-            Label("$minutes min", display(52, Sea.Dark), Modifier.weight(2f).testTag("tvSessionMinutes"), TextAlign.Center)
+            FitText(
+                "$minutes\u00a0min", display(52, Sea.Dark), Modifier.testTag("tvSessionMinutes"),
+                Modifier.weight(2f), TextAlign.Center
+            )
             BigButton("+5", Sea.Light, Sea.Dark, { onMinutes(minutes + 5) }, Modifier.weight(1f))
         }
         Spacer(Modifier.height(24.dp))
@@ -183,7 +187,7 @@ fun SessionScreen(
         Spacer(Modifier.height(32.dp))
         Row(Modifier.fillMaxWidth(), Arrangement.Center) {
             HexStone(150.dp, Sea.Dark) {
-                Label(left, display(if (left.length > 5) 56 else 76, Sea.Lime), Modifier.testTag("tvTimer"))
+                FitText(left, display(if (left.length > 5) 56 else 76, Sea.Lime), Modifier.testTag("tvTimer"))
             }
         }
         Spacer(Modifier.weight(1f))

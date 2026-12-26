@@ -1,5 +1,6 @@
 package com.joseantony.seastone.ui
 
+import com.joseantony.seastone.ui.theme.FitText
 import android.app.TimePickerDialog
 import android.os.Bundle
 import android.text.format.DateFormat
@@ -196,7 +197,7 @@ private fun TimeBox(title: String, minute: Int, onClick: () -> Unit, enabled: Bo
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Label(title, body(16, Sea.Stone, FontWeight.Bold))
-        Label(time, display(64, Sea.Lime, lineHeight = 1.1f))
+        FitText(time, display(64, Sea.Lime, lineHeight = 1.1f))
         Label(half, body(16, Sea.Stone, FontWeight.Bold))
     }
 }

@@ -1,5 +1,6 @@
 package com.joseantony.seastone
 
+import com.joseantony.seastone.ui.theme.FitText
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
@@ -166,8 +167,8 @@ fun NightScreen(
     onLock: () -> Unit
 ) = Screen(Sea.Night) {
     Spacer(Modifier.height(48.dp))
-    Label("EVERYTHING SEALED UNTIL", display(30, Sea.Stone, lineHeight = 1f))
-    Label(until.uppercase(), display(130, Sea.Lime, lineHeight = 1f))
+    FitText("EVERYTHING SEALED UNTIL", display(30, Sea.Stone, lineHeight = 1f))
+    FitText(until.uppercase(), display(130, Sea.Lime, lineHeight = 1f))
     Label(toGo, body(18, Sea.Stone), Modifier.padding(top = 8.dp))
     Spacer(Modifier.height(32.dp))
     if (largeText()) {

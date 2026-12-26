@@ -1,5 +1,6 @@
 package com.joseantony.seastone.ui
 
+import com.joseantony.seastone.ui.theme.FitText
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -217,9 +218,10 @@ private fun GuessScreen(minutes: Long, actions: TimeActions) = Screen(Sea.Dark) 
                     },
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Label(
-                        if (hours > 0) "$hours H $rest" else "$minutes MIN",
-                        display((radius.value * 0.56f).toInt(), lineHeight = 1.1f), Modifier.testTag("tvGuess")
+                    FitText(
+                        if (hours > 0) "$hours\u00a0H\u00a0$rest" else "$minutes\u00a0MIN",
+                        display((radius.value * 0.56f).toInt(), lineHeight = 1.1f), Modifier.testTag("tvGuess"),
+                        Modifier.padding(horizontal = 8.dp)
                     )
                     Label("my guess", body(17, weight = FontWeight.SemiBold))
                 }
@@ -271,7 +273,7 @@ private fun ReportScreen(state: TimeState.Shown, actions: TimeActions) = Screen 
                 .testTag("other:${app.packageName}").padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Label(app.name, body(17), Modifier.weight(1f))
+            FitText(app.name, body(17), box = Modifier.weight(1f))
             Label(TimeReport.used(app.minutes), body(17, weight = FontWeight.Bold))
         }
     }
@@ -298,12 +300,12 @@ private fun UsedCard(app: UsedApp, share: Float, onClick: () -> Unit) {
     ) {
         val words: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier) {
-                Label(app.name, body(18, weight = FontWeight.Bold))
+                FitText(app.name, body(18, weight = FontWeight.Bold))
                 Label(TimeReport.line(app), body(15))
             }
         }
         val time: @Composable () -> Unit = {
-            Label(TimeReport.used(app.minutes).uppercase(), display(34, lineHeight = 1.1f))
+            FitText(TimeReport.used(app.minutes).uppercase(), display(34, lineHeight = 1.1f))
         }
         val inside = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)
         if (largeText()) {

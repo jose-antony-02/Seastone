@@ -1,5 +1,6 @@
 package com.joseantony.seastone.ui
 
+import com.joseantony.seastone.ui.theme.FitText
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
@@ -146,7 +147,7 @@ fun WeekScreen(state: WeekState, onAccess: () -> Unit, onBack: () -> Unit) = Scr
             )
             state.apps.getOrNull(index).orEmpty().forEach { (name, time) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    Label(name, body(17), Modifier.weight(1f))
+                    FitText(name, body(17), box = Modifier.weight(1f))
                     Label(time, body(17, weight = FontWeight.Bold))
                 }
             }

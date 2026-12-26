@@ -1,5 +1,6 @@
 package com.joseantony.seastone.ui
 
+import com.joseantony.seastone.ui.theme.FitText
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -34,12 +35,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.foundation.shape.GenericShape
-import androidx.compose.foundation.text.BasicText
 import com.joseantony.seastone.ui.theme.BigButton
 import com.joseantony.seastone.ui.theme.Brand
 import com.joseantony.seastone.ui.theme.Card
@@ -284,11 +283,11 @@ private fun Cell(app: AppStone?, radius: Dp, actions: HomeActions) {
         edge = if (app.sealed) 0f else app.used
     ) {
         Column(Modifier.padding(horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            BasicText(
-                app.name, style = body(15, color, FontWeight.Bold).copy(textAlign = TextAlign.Center),
-                maxLines = 2, overflow = TextOverflow.Ellipsis
+            FitText(
+                app.name, body(15, color, FontWeight.Bold), align = TextAlign.Center,
+                maxLines = 2, smallest = 0.7f
             )
-            Label(app.note, body(15, color), align = TextAlign.Center)
+            FitText(app.note, body(15, color), align = TextAlign.Center, smallest = 0.6f)
         }
     }
 }
@@ -306,7 +305,7 @@ private fun AppList(home: Home.Stones, actions: HomeActions) {
                 .clickable(onClickLabel = "Open its page", role = Role.Button) { actions.openApp(app.packageName) }
         ) {
             Column(Modifier.weight(1f)) {
-                Label(app.name, body(18, weight = FontWeight.Bold))
+                FitText(app.name, body(18, weight = FontWeight.Bold))
                 Label(app.note, body(16))
             }
         }
@@ -333,7 +332,7 @@ private fun NightBanner(night: String?, onClick: () -> Unit) {
         .clickable(onClickLabel = "Change Night seal", role = Role.Button, onClick = onClick)
         .testTag("btnNightBanner").padding(horizontal = 32.dp, vertical = 12.dp)
     val times: @Composable () -> Unit = {
-        Label(night?.uppercase() ?: "OFF", display(32, Sea.Lime, lineHeight = 1f))
+        FitText(night?.uppercase() ?: "OFF", display(32, Sea.Lime, lineHeight = 1f))
     }
     if (largeText()) {
         Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -357,7 +356,7 @@ private fun AllSealedScreen(home: Home.AllSealed, actions: HomeActions) = Screen
         Link("Settings", actions.settings, Modifier.testTag("linkSettings"), Sea.Stone)
     }
     Headline("All sealed", 64, Sea.Stone, Modifier.padding(top = 12.dp))
-    Label("UNTIL ${home.until.uppercase()}", display(64, Sea.Lime), Modifier.testTag("tvSealedUntil"))
+    FitText("UNTIL ${home.until.uppercase()}", display(64, Sea.Lime), Modifier.testTag("tvSealedUntil"))
     Spacer(Modifier.height(32.dp))
     if (largeText()) {
         home.apps.forEach { (packageName, name) ->
@@ -395,10 +394,9 @@ private fun SealedStone(app: Pair<String, String>, radius: Dp, actions: HomeActi
     Modifier.testTag("stone:${app.first}").clip(HexShape)
         .clickable(onClickLabel = "Open its page", role = Role.Button) { actions.openApp(app.first) }
 ) {
-    BasicText(
-        app.second, Modifier.padding(horizontal = 8.dp),
-        body(16, Sea.Stone, FontWeight.Bold).copy(textAlign = TextAlign.Center),
-        maxLines = 2, overflow = TextOverflow.Ellipsis
+    FitText(
+        app.second, body(16, Sea.Stone, FontWeight.Bold), box = Modifier.padding(horizontal = 8.dp),
+        align = TextAlign.Center, maxLines = 2, smallest = 0.6f
     )
 }
 
