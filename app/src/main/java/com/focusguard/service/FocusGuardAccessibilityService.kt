@@ -2,6 +2,7 @@ package com.focusguard.service
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.KeyguardManager
 import android.app.admin.DevicePolicyManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -19,15 +20,19 @@ import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.focusguard.NightLockActivity
+import com.focusguard.focus.BlockGate
 import com.focusguard.focus.Blocker
 import com.focusguard.focus.DeviceSignals
 import com.focusguard.focus.FocusState
+import com.focusguard.focus.Limits
 import com.focusguard.focus.NightAction
 import com.focusguard.focus.NightGuard
 import com.focusguard.focus.NightRules
 import com.focusguard.focus.NightScreens
 import com.focusguard.focus.ScreenInfo
 import com.focusguard.focus.TamperRules
+import com.focusguard.focus.Verdict
+import com.focusguard.ui.PauseActivity
 import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -62,9 +67,11 @@ class FocusGuardAccessibilityService : AccessibilityService() {
     private val tick = object : Runnable {
         override fun run() {
             watchAlarms()
-            if (!tickQueryPending &&
-                getSystemService(PowerManager::class.java).isInteractive && isAnythingBlocking()
-            ) {
+            val watching = getSystemService(PowerManager::class.java).isInteractive &&
+                !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+            // A dark or locked screen is not use.
+            if (!watching) limits.away()
+            if (!tickQueryPending && watching && needsLook()) {
                 tickQueryPending = true
                 withActivePackage { active ->
                     tickQueryPending = false
@@ -73,6 +80,23 @@ class FocusGuardAccessibilityService : AccessibilityService() {
             }
             handler.postDelayed(this, TICK_MILLIS)
         }
+    }
+
+    private val limits get() = Limits.get(this)
+    private var lastLookAt = 0L
+    private val pauseGate = BlockGate()
+
+    /**
+     * Whether the tick must ask what is in front: always while something is
+     * blocking or a limited app is being timed, and now and then while limits
+     * exist, in case an opening was missed.
+     */
+    private fun needsLook(): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        val needed = isAnythingBlocking() || limits.timing != null ||
+            (limits.limitedApps().isNotEmpty() && now - lastLookAt >= IDLE_LOOK_MILLIS)
+        if (needed) lastLookAt = now
+        return needed
     }
 
     /** Reads the active window in the background and answers on the main thread. */
@@ -111,6 +135,11 @@ class FocusGuardAccessibilityService : AccessibilityService() {
     }
     private var receiverRegistered = false
 
+    /** Stops the clock on a limited app as soon as the screen goes dark. */
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = limits.away()
+    }
+
     /** Android only tells of the next alarm, so it has to be noted in advance. */
     private fun watchAlarms() {
         val state = FocusState.get(this)
@@ -139,6 +168,10 @@ class FocusGuardAccessibilityService : AccessibilityService() {
         if (!receiverRegistered) {
             ContextCompat.registerReceiver(
                 this, unlockReceiver, IntentFilter(Intent.ACTION_USER_PRESENT),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            ContextCompat.registerReceiver(
+                this, screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF),
                 ContextCompat.RECEIVER_NOT_EXPORTED
             )
             receiverRegistered = true
@@ -196,13 +229,41 @@ class FocusGuardAccessibilityService : AccessibilityService() {
     private fun check(packageName: String) {
         if (Blocker.isTransient(this, packageName)) return
         val state = FocusState.get(this)
-        if (checkNight(state, packageName)) return
-        checkTamper(state, packageName)
-        if (Blocker.mustBlock(this, state, packageName)) {
-            Blocker.block(this, packageName) { performGlobalAction(GLOBAL_ACTION_HOME) }
-        } else {
-            Blocker.userIsElsewhere()
+        if (checkNight(state, packageName)) {
+            limits.away()
+            return
         }
+        checkTamper(state, packageName)
+        when (val verdict = Blocker.verdict(this, state, packageName)) {
+            Verdict.ALLOW -> {
+                Blocker.userIsElsewhere()
+                // A system dialog over an app is still the same visit to that app.
+                if (!DeviceSignals.isSystemPart(packageName)) timeUse(packageName)
+            }
+            Verdict.PAUSE -> {
+                limits.away()
+                showPause(packageName)
+            }
+            else -> {
+                limits.away()
+                Blocker.block(this, packageName, verdict) { performGlobalAction(GLOBAL_ACTION_HOME) }
+            }
+        }
+    }
+
+    private fun timeUse(packageName: String) {
+        limits.seen(packageName)
+        if (limits.takeWarning(packageName)) NotificationHelper(this).showFiveMinutesLeft(packageName)
+    }
+
+    /** Opened over the app. If Android refuses, the app stays usable and we try again. */
+    private fun showPause(packageName: String) {
+        if (!pauseGate.tryPass(packageName, SystemClock.elapsedRealtime())) return
+        startActivity(
+            Intent(this, PauseActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                .putExtra(PauseActivity.EXTRA_PACKAGE, packageName)
+        )
     }
 
     private var activityClass = "" to ""
@@ -326,6 +387,8 @@ class FocusGuardAccessibilityService : AccessibilityService() {
         screenRequested = false
         if (receiverRegistered) {
             unregisterReceiver(unlockReceiver)
+            unregisterReceiver(screenOffReceiver)
+            limits.away()
             receiverRegistered = false
         }
         tickQueryPending = false
@@ -340,6 +403,7 @@ class FocusGuardAccessibilityService : AccessibilityService() {
         private const val MAX_CACHED_ACTIVITIES = 500
         private const val SCREEN_CHECK_MILLIS = 1500L
         private const val GUARD_COOLDOWN_MILLIS = 1000L
+        private const val IDLE_LOOK_MILLIS = 10_000L
         private const val TAG = "FocusGuardAccessibility"
 
         private var instance: FocusGuardAccessibilityService? = null

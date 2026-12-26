@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import com.focusguard.BlockActivity
 import com.focusguard.data.AppDatabase
 
@@ -65,6 +66,34 @@ object Blocker {
                 )
             ) == Verdict.LOCKED
 
+    /** Apps that are always open cannot be given limits. */
+    fun canLimit(context: Context, packageName: String): Boolean =
+        packageName !in neverBlocked(context) && !DeviceSignals.isSystemPart(packageName)
+
+    /**
+     * What should happen now that [packageName] is in front, leaving Night Lock
+     * aside. A fault in the limits lets the app open.
+     */
+    fun verdict(context: Context, state: FocusState, packageName: String): Verdict {
+        if (mustBlock(context, state, packageName)) return Verdict.LOCKED
+        return try {
+            val limits = Limits.get(context)
+            val limit = limits.limitFor(packageName) ?: return Verdict.ALLOW
+            AppRules.decide(
+                AppSituation(
+                    alwaysOpen = !canLimit(context, packageName) || isRingingClock(context, packageName),
+                    emergencyOpen = isOpenForEmergency(context, state, packageName),
+                    seal = limits.sealOf(packageName),
+                    needsPause = limit.pause && !limits.isSameVisit(packageName),
+                    callInProgress = DeviceSignals.callInProgress(context)
+                )
+            )
+        } catch (e: RuntimeException) {
+            Log.e("Blocker", "Limit check failed", e)
+            Verdict.ALLOW
+        }
+    }
+
     fun isAlwaysOpen(context: Context, packageName: String): Boolean =
         packageName in neverBlocked(context) || isRingingClock(context, packageName)
 
@@ -77,7 +106,12 @@ object Blocker {
 
     fun userIsElsewhere() = gate.clear()
 
-    fun block(context: Context, packageName: String, goHome: () -> Unit) {
+    fun block(
+        context: Context,
+        packageName: String,
+        reason: Verdict = Verdict.LOCKED,
+        goHome: () -> Unit
+    ) {
         if (!gate.tryPass(packageName, SystemClock.elapsedRealtime())) return
 
         val appName = try {
@@ -95,6 +129,7 @@ object Blocker {
                 Intent(context, BlockActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                     .putExtra("blocked_package", packageName)
+                    .putExtra("reason", reason.name)
             )
         }, BLOCK_SCREEN_DELAY)
     }

@@ -118,6 +118,13 @@ class AppDatabase private constructor(private val context: Context) : FocusLog {
         prefs.edit().putInt(KEY_TOTAL_BLOCKED_ATTEMPTS, total).apply()
     }
 
+    /** A "Never mind" on the pause screen, kept for the weekly view. */
+    fun recordNeverMind() {
+        val stats = getDailyStats()
+        stats.neverMinds++
+        saveDailyStats(stats)
+    }
+
     fun getBlockedAttemptsForDate(dateKey: String): List<BlockedAttempt> {
         val json = prefs.getString(KEY_ATTEMPTS_PREFIX + dateKey, null) ?: return emptyList()
         return BlockedAttempt.fromJsonList(json)

@@ -5,6 +5,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.widget.Toast
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.focusguard.MainActivity
@@ -20,6 +22,7 @@ class NotificationHelper(private val context: Context) {
 
         const val NOTIFICATION_ID_SERVICE = 1
         const val NOTIFICATION_ID_REMINDER = 2
+        private const val NOTIFICATION_ID_LIMIT = 1004
         const val NOTIFICATION_ID_FOCUS_ENDING = 3
     }
 
@@ -97,6 +100,26 @@ class NotificationHelper(private val context: Context) {
 
         val notificationManager = context.getSystemService(NotificationManager::class.java)
         notificationManager.notify(NOTIFICATION_ID_REMINDER, notification)
+    }
+
+    fun showFiveMinutesLeft(packageName: String) {
+        val name = try {
+            val info = context.packageManager.getApplicationInfo(packageName, 0)
+            context.packageManager.getApplicationLabel(info).toString()
+        } catch (e: PackageManager.NameNotFoundException) {
+            packageName
+        }
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID_REMINDERS)
+            .setContentTitle("5 minutes left")
+            .setContentText("$name closes in 5 minutes.")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+        context.getSystemService(NotificationManager::class.java)
+            .notify(NOTIFICATION_ID_LIMIT, notification)
+        // Seen even where notifications were not allowed.
+        Toast.makeText(context, "5 minutes left for $name", Toast.LENGTH_LONG).show()
     }
 
     fun showFocusEndingSoonNotification() {

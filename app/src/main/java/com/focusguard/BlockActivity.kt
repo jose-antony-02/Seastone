@@ -4,10 +4,14 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.widget.Button
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import com.focusguard.focus.Limits
+import com.focusguard.focus.Verdict
+import com.focusguard.ui.EmergencyOverrideActivity
 
 class BlockActivity : AppCompatActivity() {
 
@@ -31,7 +35,14 @@ class BlockActivity : AppCompatActivity() {
             blockedPackage
         }
 
-        tvBlockedMessage.text = "Stay focused!\n\n$appName is blocked during focus time."
+        val reason = intent.getStringExtra("reason")
+            ?.let { name -> Verdict.values().firstOrNull { it.name == name } } ?: Verdict.LOCKED
+        val sealed = reason == Verdict.SEALED_TIME || reason == Verdict.SEALED_OPENS
+        tvBlockedMessage.text = if (sealed) {
+            sealedMessage(blockedPackage, appName, reason)
+        } else {
+            "Stay focused!\n\n$appName is blocked during focus time."
+        }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = goToHomeScreen()
@@ -46,7 +57,30 @@ class BlockActivity : AppCompatActivity() {
             if (!isFinishing) {
                 goToHomeScreen()
             }
-        }, 3000)
+        }, if (sealed) 8000L else 3000L)
+    }
+
+    private fun sealedMessage(packageName: String, appName: String, reason: Verdict): String {
+        val limits = Limits.get(this)
+        val used = if (reason == Verdict.SEALED_TIME) {
+            "You used your ${limits.limitFor(packageName)?.minutes} minutes."
+        } else {
+            "You opened it ${limits.usage(packageName).opens} times today."
+        }
+        val inList = packageName in limits.emergencyApps()
+        val button = findViewById<Button>(R.id.btnBlockEmergency)
+        if (inList && limits.emergencyUsesLeft() > 0) {
+            button.visibility = View.VISIBLE
+            button.setOnClickListener {
+                startActivity(Intent(this, EmergencyOverrideActivity::class.java))
+            }
+        }
+        val emergency = when {
+            !inList -> "Emergency access does not open this app."
+            limits.emergencyUsesLeft() > 0 -> "Emergency access can open it."
+            else -> "No emergency uses are left today."
+        }
+        return "$appName\n\n$used It opens again at midnight.\n\n$emergency"
     }
 
     private fun goToHomeScreen() {

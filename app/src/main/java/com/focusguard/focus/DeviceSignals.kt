@@ -66,6 +66,9 @@ object DeviceSignals {
         context.getSystemService(DevicePolicyManager::class.java)
             .isAdminActive(ComponentName(context, AdminReceiver::class.java))
 
+    /** Parts of the system that open over other apps and must never be closed. */
+    fun isSystemPart(packageName: String): Boolean = packageName in SYSTEM_PACKAGES
+
     /** Settings is deliberately absent. */
     private val SYSTEM_PACKAGES = setOf(
         "android",

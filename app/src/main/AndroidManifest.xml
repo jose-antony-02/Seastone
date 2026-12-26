@@ -52,6 +52,14 @@
             android:theme="@style/Theme.FocusGuard.NoActionBar" />
 
         <activity
+            android:name=".ui.PauseActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:taskAffinity=""
+            android:theme="@style/Theme.FocusGuard.NoActionBar" />
+
+        <activity
             android:name=".NightLockActivity"
             android:excludeFromRecents="true"
             android:exported="false"

@@ -73,6 +73,7 @@ class Limits(private val prefs: SharedPreferences, private val clock: DayClock) 
             edit.putString(PENDING + packageName, "${write(wanted)}$SEPARATOR${deadline.at}$SEPARATOR${deadline.stuckSince}")
         }
         edit.apply()
+        finishSetup()
     }
 
     @Synchronized
@@ -207,6 +208,9 @@ class Limits(private val prefs: SharedPreferences, private val clock: DayClock) 
         val seen = prefs.getLong(VISIT + packageName, -1L)
         return seen >= 0 && clock.elapsed() - seen in 0..RETURN_MILLIS
     }
+
+    /** The limited app being timed, if one is in front. */
+    val timing: String? @Synchronized get() = front
 
     /** [packageName] is in front, the screen is on, and it is allowed to be used. */
     @Synchronized
