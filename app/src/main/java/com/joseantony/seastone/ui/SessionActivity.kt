@@ -2,42 +2,64 @@ package com.joseantony.seastone.ui
 
 import android.os.Bundle
 import android.os.CountDownTimer
-import android.view.MenuItem
-import android.view.View
-import android.widget.Button
-import android.widget.NumberPicker
-import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import com.joseantony.seastone.R
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.joseantony.seastone.focus.FocusController
 import com.joseantony.seastone.focus.FocusState
 import com.joseantony.seastone.service.SeastoneAccessibilityService
-import java.util.concurrent.TimeUnit
+import com.joseantony.seastone.ui.theme.BackLink
+import com.joseantony.seastone.ui.theme.BigButton
+import com.joseantony.seastone.ui.theme.HexStone
+import com.joseantony.seastone.ui.theme.Headline
+import com.joseantony.seastone.ui.theme.Label
+import com.joseantony.seastone.ui.theme.Screen
+import com.joseantony.seastone.ui.theme.Sea
+import com.joseantony.seastone.ui.theme.body
+import com.joseantony.seastone.ui.theme.display
 
+/** Sealing the picked apps for a short time. */
 class SessionActivity : AppCompatActivity() {
 
     private var countDownTimer: CountDownTimer? = null
     private val lockSetup = LockSetup(this)
-    private var sessionDurationMinutes = 25 // Default pomodoro
 
-    private lateinit var tvTimer: TextView
-    private lateinit var btnStartSession: Button
-    private lateinit var btnStopSession: Button
-    private lateinit var btnExtendSession: Button
-    private lateinit var numberPickerMinutes: NumberPicker
-    private lateinit var layoutTimer: View
-    private lateinit var layoutSetup: View
+    private var minutes by mutableStateOf(25)
+    /** "25:00" while a timer runs, else null. */
+    private var left by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentWithToolbar(R.layout.activity_session)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = "Focus Session"
-
-        initViews()
-        setupNumberPicker()
+        setContent {
+            SessionScreen(
+                left, minutes,
+                onMinutes = { minutes = it.coerceIn(5, 180) },
+                onStart = { length ->
+                    minutes = length
+                    lockSetup.beforeLock { startSession() }
+                },
+                onExtend = ::showExtendDialog,
+                onStop = ::showStopConfirmation,
+                onBack = ::finish
+            )
+        }
     }
 
     // The session lives in stored time stamps; the screen only mirrors it.
@@ -51,46 +73,12 @@ class SessionActivity : AppCompatActivity() {
         countDownTimer?.cancel()
     }
 
-    private fun initViews() {
-        tvTimer = findViewById(R.id.tvTimer)
-        btnStartSession = findViewById(R.id.btnStartSession)
-        btnStopSession = findViewById(R.id.btnStopSession)
-        btnExtendSession = findViewById(R.id.btnExtendSession)
-        numberPickerMinutes = findViewById(R.id.numberPickerMinutes)
-        layoutTimer = findViewById(R.id.layoutTimer)
-        layoutSetup = findViewById(R.id.layoutSetup)
-
-        btnStartSession.setOnClickListener { lockSetup.beforeLock { startSession() } }
-        btnStopSession.setOnClickListener { showStopConfirmation() }
-        btnExtendSession.setOnClickListener { showExtendDialog() }
-
-        findViewById<Button>(R.id.btnQuick15).setOnClickListener { quickStart(15) }
-        findViewById<Button>(R.id.btnQuick25).setOnClickListener { quickStart(25) }
-        findViewById<Button>(R.id.btnQuick60).setOnClickListener { quickStart(60) }
-    }
-
-    private fun setupNumberPicker() {
-        numberPickerMinutes.apply {
-            minValue = 5
-            maxValue = 180
-            value = 25
-            setOnValueChangedListener { _, _, newVal ->
-                sessionDurationMinutes = newVal
-            }
-        }
-    }
-
-    private fun quickStart(minutes: Int) {
-        sessionDurationMinutes = minutes
-        lockSetup.beforeLock { startSession() }
-    }
-
     private fun startSession() {
         if (!SeastoneAccessibilityService.isEnabled(this)) {
-            Toast.makeText(this, "Turn on the Accessibility Service so apps can be blocked", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Switch on Seastone in Accessibility so apps can be sealed", Toast.LENGTH_LONG).show()
         }
         val state = FocusState.get(this)
-        state.startSession(sessionDurationMinutes)
+        state.startSession(minutes)
         FocusController.refresh(this, state)
         render()
     }
@@ -99,43 +87,37 @@ class SessionActivity : AppCompatActivity() {
         countDownTimer?.cancel()
         val state = FocusState.get(this)
         val end = state.sessionEndsAt()
-        layoutSetup.visibility = if (end == null) View.VISIBLE else View.GONE
-        layoutTimer.visibility = if (end == null) View.GONE else View.VISIBLE
-        if (end == null) return
-
+        if (end == null) {
+            left = null
+            return
+        }
+        left = timerText(end - state.now())
         countDownTimer = object : CountDownTimer(end - state.now(), 1000) {
             override fun onTick(millisUntilFinished: Long) {
-                updateTimerDisplay(millisUntilFinished)
+                left = timerText(millisUntilFinished)
             }
 
             override fun onFinish() {
                 FocusController.refresh(this@SessionActivity)
-                Toast.makeText(this@SessionActivity, "Focus session completed!", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@SessionActivity, "The seal is over", Toast.LENGTH_LONG).show()
                 render()
             }
         }.start()
     }
 
-    private fun updateTimerDisplay(millisUntilFinished: Long) {
-        val hours = TimeUnit.MILLISECONDS.toHours(millisUntilFinished)
-        val minutes = TimeUnit.MILLISECONDS.toMinutes(millisUntilFinished) % 60
-        val seconds = TimeUnit.MILLISECONDS.toSeconds(millisUntilFinished) % 60
-
-        tvTimer.text = if (hours > 0) {
-            String.format("%02d:%02d:%02d", hours, minutes, seconds)
-        } else {
-            String.format("%02d:%02d", minutes, seconds)
-        }
+    private fun timerText(millis: Long): String {
+        val seconds = millis / 1000
+        val hours = seconds / 3600
+        val rest = "%02d:%02d".format(seconds / 60 % 60, seconds % 60)
+        return if (hours > 0) "$hours:$rest" else rest
     }
 
     private fun showStopConfirmation() {
         AlertDialog.Builder(this)
-            .setTitle("End Focus Session?")
-            .setMessage("Are you sure you want to end your focus session early?")
-            .setPositiveButton("End Session") { _, _ ->
-                endSession()
-            }
-            .setNegativeButton("Continue", null)
+            .setTitle("End the timer early?")
+            .setMessage("Your apps will open again.")
+            .setPositiveButton("End it") { _, _ -> endSession() }
+            .setNegativeButton("Keep going", null)
             .show()
     }
 
@@ -147,14 +129,12 @@ class SessionActivity : AppCompatActivity() {
     }
 
     private fun showExtendDialog() {
-        val options = arrayOf("+5 minutes", "+15 minutes", "+30 minutes", "+1 hour")
+        val options = arrayOf("5 more minutes", "15 more minutes", "30 more minutes", "1 more hour")
         val values = arrayOf(5, 15, 30, 60)
 
         AlertDialog.Builder(this)
-            .setTitle("Extend Session")
-            .setItems(options) { _, which ->
-                extendSession(values[which])
-            }
+            .setTitle("Add time")
+            .setItems(options) { _, which -> extendSession(values[which]) }
             .show()
     }
 
@@ -163,16 +143,53 @@ class SessionActivity : AppCompatActivity() {
         state.extendSession(minutes)
         FocusController.refresh(this, state)
         render()
-        Toast.makeText(this, "Session extended!", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "Time added", Toast.LENGTH_SHORT).show()
     }
+}
 
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
-            android.R.id.home -> {
-                finish()
-                true
+@Composable
+fun SessionScreen(
+    left: String?,
+    minutes: Int,
+    onMinutes: (Int) -> Unit,
+    onStart: (Int) -> Unit,
+    onExtend: () -> Unit,
+    onStop: () -> Unit,
+    onBack: () -> Unit
+) = Screen {
+    BackLink("Home", onBack)
+    if (left == null) {
+        Headline("Seal for a short time", 52, modifier = Modifier.padding(top = 8.dp))
+        Label("Your picked apps stay shut until the time is up.", body(17), Modifier.padding(top = 8.dp, bottom = 24.dp))
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) {
+            for (quick in listOf(15, 25, 60)) {
+                BigButton(
+                    "$quick min", Sea.Light, Sea.Dark, { onStart(quick) },
+                    Modifier.weight(1f).padding(horizontal = 4.dp).testTag("btnQuick$quick")
+                )
             }
-            else -> super.onOptionsItemSelected(item)
         }
+        Spacer(Modifier.weight(1f))
+        Label("Or choose", body(17, weight = FontWeight.Bold), Modifier.padding(top = 24.dp, bottom = 12.dp))
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            BigButton("\u22125", Sea.Light, Sea.Dark, { onMinutes(minutes - 5) }, Modifier.weight(1f))
+            Label("$minutes min", display(52, Sea.Dark), Modifier.weight(2f).testTag("tvSessionMinutes"), TextAlign.Center)
+            BigButton("+5", Sea.Light, Sea.Dark, { onMinutes(minutes + 5) }, Modifier.weight(1f))
+        }
+        Spacer(Modifier.height(24.dp))
+        BigButton("Seal", Sea.Lime, Sea.Dark, { onStart(minutes) }, Modifier.testTag("btnStartSession"))
+    } else {
+        Headline("Sealed for", 52, modifier = Modifier.padding(top = 8.dp))
+        Spacer(Modifier.height(32.dp))
+        Row(Modifier.fillMaxWidth(), Arrangement.Center) {
+            HexStone(150.dp, Sea.Dark) {
+                Label(left, display(if (left.length > 5) 56 else 76, Sea.Lime), Modifier.testTag("tvTimer"))
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(24.dp))
+        BigButton("Add time", Sea.Lime, Sea.Dark, onExtend, Modifier.testTag("btnExtendSession"))
+        Spacer(Modifier.height(12.dp))
+        BigButton("End early", Sea.Stone, Sea.Dark, onStop, Modifier.testTag("btnStopSession"), outline = Sea.Dark)
     }
 }

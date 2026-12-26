@@ -125,6 +125,14 @@ class AppDatabase private constructor(private val context: Context) : FocusLog {
         saveDailyStats(stats)
     }
 
+    /** Counts a night once, on the day it ends. */
+    fun recordNight(endsAt: Long) {
+        val stats = getDailyStats(getDateKey(Calendar.getInstance().apply { timeInMillis = endsAt }))
+        if (stats.nightSealed) return
+        stats.nightSealed = true
+        saveDailyStats(stats)
+    }
+
     fun getBlockedAttemptsForDate(dateKey: String): List<BlockedAttempt> {
         val json = prefs.getString(KEY_ATTEMPTS_PREFIX + dateKey, null) ?: return emptyList()
         return BlockedAttempt.fromJsonList(json)

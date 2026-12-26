@@ -31,6 +31,8 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class BlockingTest {
+    @get:org.junit.Rule val compose = androidx.compose.ui.test.junit4.createEmptyComposeRule()
+
     private val context: Context get() = RuntimeEnvironment.getApplication()
     private val prefs get() = context.getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
     private lateinit var database: AppDatabase
@@ -104,8 +106,8 @@ class BlockingTest {
     }
 
     @Test fun timedSessionBlocksUntilItsEnd() {
-        val screen = Robolectric.buildActivity(SessionActivity::class.java).setup().get()
-        screen.findViewById<View>(R.id.btnQuick25).performClick()
+        Robolectric.buildActivity(SessionActivity::class.java).setup()
+        compose.tap("btnQuick25")
         open(BAD)
         assertEquals(1, attempts)
 

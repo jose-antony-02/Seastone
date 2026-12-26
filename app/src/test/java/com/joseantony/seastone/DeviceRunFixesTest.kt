@@ -1,5 +1,7 @@
 package com.joseantony.seastone
 
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.onNodeWithTag
 import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
 import android.content.ComponentName
 import android.content.Intent
@@ -33,6 +35,8 @@ import java.util.concurrent.Executor
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class DeviceRunFixesTest {
+    @get:org.junit.Rule val compose = androidx.compose.ui.test.junit4.createEmptyComposeRule()
+
     private lateinit var database: AppDatabase
     private val state get() = FocusState.get(app)
     private var windowReads = 0
@@ -199,14 +203,18 @@ class DeviceRunFixesTest {
 
     // --- the status line ---
 
+    private fun stepState(state: String) = androidx.compose.ui.test.SemanticsMatcher.expectValue(
+        androidx.compose.ui.semantics.SemanticsProperties.StateDescription, state
+    )
+
     @Test fun theMainScreenNoticesTheServiceBeingEnabled() {
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
-        val status = controller.get().findViewById<TextView>(R.id.tvStatus)
+        compose.onNodeWithTag("step1").assert(stepState("Not done yet"))
         grantRequiredPermissions()
         val uri: Uri = Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
         app.contentResolver.notifyChange(uri, null)
         idle(1000)
-        assertFalse(status.text.toString(), "needed" in status.text)
+        compose.onNodeWithTag("step1").assert(stepState("Done"))
 
         assertTrue(shadowOf(app.contentResolver).getContentObservers(uri).isNotEmpty())
         controller.pause().stop()

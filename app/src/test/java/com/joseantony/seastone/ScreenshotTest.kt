@@ -1,5 +1,17 @@
 package com.joseantony.seastone
 
+import com.joseantony.seastone.ui.Permission
+import com.joseantony.seastone.ui.SettingsActions
+import com.joseantony.seastone.ui.SettingsState
+import com.joseantony.seastone.ui.SettingsScreen
+import com.joseantony.seastone.ui.SessionScreen
+import com.joseantony.seastone.ui.WeekState
+import com.joseantony.seastone.ui.WeekScreen
+import com.joseantony.seastone.ui.HomeScreen
+import com.joseantony.seastone.ui.HomeActions
+import com.joseantony.seastone.ui.Home
+import com.joseantony.seastone.ui.AppStone
+import com.joseantony.seastone.focus.UsageHistory
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
@@ -79,6 +91,51 @@ class ScreenshotTest {
                 EmergencyRow("e", "Chrome", "Stays sealed", false)
             ),
             false, false, { _, _ -> }, {}, {}, {}
+        )
+    }
+
+    @Test fun home() = shoot("05-home") {
+        HomeScreen(
+            Home.Stones(
+                listOf(
+                    AppStone("a", "Instagram", "8 min", 0.75f), AppStone("b", "YouTube", "35 min", 0.3f),
+                    AppStone("c", "Reddit", "Sealed", 1f, true), AppStone("d", "Games", "20 min"),
+                    AppStone("e", "News", "10 min", 0.66f)
+                ), "10 PM", "10 PM to 10 AM", null, false
+            ), HomeActions()
+        )
+    }
+
+    @Test fun allSealed() = shoot("06-seal-all-running") {
+        HomeScreen(
+            Home.AllSealed(
+                "10 PM", "3 h 25 min", listOf("Instagram", "YouTube", "Reddit", "Games", "News", "Chrome"),
+                false, true
+            ), HomeActions()
+        )
+    }
+
+    @Test fun setup() = shoot("02-setup") {
+        HomeScreen(Home.Setup(listOf(true, false, false), false), HomeActions())
+    }
+
+    @Test fun yourWeek() = shoot("12-your-week") {
+        val days = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+        val minutes = listOf(150L, 120L, 150L, 90L, 120L, 60L, 60L)
+        WeekScreen(
+            WeekState(days.zip(minutes).map { UsageHistory.Day(it.first, it.second) }, null, false, 41, 7, 1),
+            {}, {}
+        )
+    }
+
+    @Test fun session() = shoot("short-seal") { SessionScreen(null, 25, {}, {}, {}, {}, {}) }
+
+    @Test fun settings() = shoot("settings") {
+        SettingsScreen(
+            SettingsState(
+                "Seal all ends at 10 PM", true, "On. Every day from 10 PM to 10 AM.", true, false, true, true,
+                listOf(Permission("p", "See the open app (needed)", true)), false
+            ), SettingsActions()
         )
     }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.joseantony.seastone.AppMonitorService
+import com.joseantony.seastone.data.AppDatabase
 import com.joseantony.seastone.widget.SeastoneWidget
 
 /** Brings alarms, the monitor service and the widget in line with [FocusState]. */
@@ -11,6 +12,13 @@ object FocusController {
     fun refresh(context: Context, state: FocusState = FocusState.get(context)) {
         state.reconcile()
         FocusAlarms.sync(context, state)
+        // Kept for "Your week". A 5 minute test outside the schedule is not a night.
+        val night = state.nightEndsAt()
+        if (night != null && state.nightEnabled &&
+            state.nightWouldBeActive(state.nightStartMinute, state.nightEndMinute)
+        ) {
+            AppDatabase.getInstance(context).recordNight(night)
+        }
         val monitor = Intent(context, AppMonitorService::class.java)
         if (!state.isLocked()) {
             context.stopService(monitor)

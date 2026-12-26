@@ -13,8 +13,6 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.app.usage.UsageEvents
 import android.provider.Settings
-import android.view.View
-import android.widget.Button
 import android.widget.TextView
 import com.joseantony.seastone.focus.FocusState
 import com.joseantony.seastone.focus.Limit
@@ -89,15 +87,11 @@ class LimitScreensTest {
     }
 
     @Test fun theHelpForABlockedSwitchOpensAppInfo() {
-        val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         grantRequiredPermissions()
         shadowOf(app.getSystemService(android.view.accessibility.AccessibilityManager::class.java))
             .setEnabledAccessibilityServiceList(emptyList())
-        main.recreate()
         val screen = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        val help = screen.findViewById<Button>(R.id.btnPhoneSaysNo)
-        assertEquals(View.VISIBLE, help.visibility)
-        help.performClick()
+        compose.tap("btnPhoneSaysNo")
         val dialog = ShadowAlertDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).performClick()
         idle(100)

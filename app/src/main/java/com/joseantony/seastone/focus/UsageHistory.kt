@@ -4,6 +4,11 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import com.joseantony.seastone.AppMonitorService
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.TextStyle
+import java.util.Locale
 
 /**
  * Android's own usage records, used only when the user granted Usage access.
@@ -23,6 +28,45 @@ object UsageHistory {
     /** Average minutes a day over the last 7 days, or null when unknown. */
     fun averageMinutes(context: Context, packageName: String): Long? =
         averages(context)?.let { it[packageName] ?: 0L }
+
+    /** One day of "Your week". [minutes] is null when the phone kept no record. */
+    data class Day(val name: String, val minutes: Long?)
+
+    /**
+     * Minutes on [apps] for each of the last 7 days, today last, or null when
+     * the phone has no records at all. Android keeps them for a few days only.
+     */
+    fun week(context: Context, apps: Set<String>): List<Day>? {
+        val zone = ZoneId.systemDefault()
+        val now = System.currentTimeMillis()
+        val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        fun startOf(date: LocalDate) = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        val events = events(context, startOf(today.minusDays(6)), now)
+        val first = events.firstOrNull()?.third ?: return null
+        return (6L downTo 0L).map { ago ->
+            val date = today.minusDays(ago)
+            val from = startOf(date)
+            val to = minOf(startOf(date.plusDays(1)), now)
+            val name = date.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())
+            if (to <= first) {
+                Day(name, null)
+            } else {
+                val ofDay = events.filter { it.third >= from && it.third < to }
+                Day(name, foregroundTime(ofDay, apps, from, to).values.sum() / 60_000)
+            }
+        }
+    }
+
+    private fun events(context: Context, from: Long, to: Long): List<Triple<String, Int, Long>> {
+        val records = manager(context).queryEvents(from, to)
+        val event = UsageEvents.Event()
+        val events = mutableListOf<Triple<String, Int, Long>>()
+        while (records.hasNextEvent()) {
+            records.getNextEvent(event)
+            events.add(Triple(event.packageName.orEmpty(), event.eventType, event.timeStamp))
+        }
+        return events
+    }
 
     /**
      * Time each of [apps] was in front between [from] and [to], from a list of
@@ -70,13 +114,7 @@ object UsageHistory {
         val from = maxOf(counted, limits.startOfToday()) + offset
         if (from >= wall) return
 
-        val records = manager(context).queryEvents(from, wall)
-        val event = UsageEvents.Event()
-        val events = mutableListOf<Triple<String, Int, Long>>()
-        while (records.hasNextEvent()) {
-            records.getNextEvent(event)
-            events.add(Triple(event.packageName.orEmpty(), event.eventType, event.timeStamp))
-        }
+        val events = events(context, from, wall)
         foregroundTime(events, apps, from, wall).forEach { (name, millis) ->
             limits.addMissedTime(name, millis)
         }

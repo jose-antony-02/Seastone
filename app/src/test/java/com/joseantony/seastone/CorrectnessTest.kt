@@ -1,5 +1,9 @@
 package com.joseantony.seastone
 
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.onNodeWithTag
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Context
@@ -29,6 +33,8 @@ import java.util.Calendar
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class CorrectnessTest {
+    @get:org.junit.Rule val compose = androidx.compose.ui.test.junit4.createEmptyComposeRule()
+
     private lateinit var database: AppDatabase
     private val state get() = FocusState.get(app)
 
@@ -118,7 +124,7 @@ class CorrectnessTest {
 
     private fun startSessionFromScreen(): SessionActivity {
         val screen = Robolectric.buildActivity(SessionActivity::class.java).setup().get()
-        screen.findViewById<android.view.View>(R.id.btnQuick25).performClick()
+        compose.tap("btnQuick25")
         return screen
     }
 
@@ -152,21 +158,18 @@ class CorrectnessTest {
         assertEquals(listOf("device-admin", "uses-policies", "force-lock"), tags)
     }
 
-    @Test fun debugMenuIsHiddenInReleaseBuilds() {
+    @Test fun debugInfoIsHiddenInReleaseBuilds() {
         app.applicationInfo.flags = app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE.inv()
-        val screen = Robolectric.buildActivity(MainActivity::class.java).setup().visible().get()
-        val menu = androidx.appcompat.widget.PopupMenu(screen, screen.findViewById(android.R.id.content)).menu
-        screen.onCreateOptionsMenu(menu)
-        assertFalse(menu.findItem(R.id.action_debug).isVisible)
+        Robolectric.buildActivity(com.joseantony.seastone.ui.SettingsActivity::class.java).setup().visible()
+        compose.onNodeWithTag("btnEmergencyApps").assertExists()
+        compose.onNodeWithTag("btnDebugInfo").assertDoesNotExist()
     }
 
     @Test fun theSettingsScreenShowsTheScheduleAndProtection() {
         state.setProtection(true)
         state.startSession(10)
-        val screen = Robolectric.buildActivity(com.joseantony.seastone.ui.SettingsActivity::class.java).setup().get()
-        val toggle = screen.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.switchProtection)
-        assertTrue(toggle.isChecked)
-        assertFalse(toggle.isEnabled)
-        assertTrue(screen.findViewById<android.widget.TextView>(R.id.tvResetTime).text.contains("22:00"))
+        Robolectric.buildActivity(com.joseantony.seastone.ui.SettingsActivity::class.java).setup()
+        compose.onNodeWithTag("switchProtection").assertIsOn().assertIsNotEnabled()
+        compose.onNodeWithTag("tvResetTime").assertTextContains("10 PM", substring = true)
     }
 }

@@ -9,7 +9,9 @@ data class DailyStats(
     var sessionCount: Int = 0,
     var emergencyOverrides: Int = 0,
     var appsBlocked: MutableSet<String> = mutableSetOf(),
-    var neverMinds: Int = 0
+    var neverMinds: Int = 0,
+    /** A scheduled Night seal ran that ended on this day. */
+    var nightSealed: Boolean = false
 ) {
     fun addBlockedApp(packageName: String) {
         appsBlocked.add(packageName)
@@ -24,6 +26,7 @@ data class DailyStats(
             put("sessionCount", sessionCount)
             put("emergencyOverrides", emergencyOverrides)
             put("neverMinds", neverMinds)
+            put("nightSealed", nightSealed)
             put("appsBlocked", appsBlocked.joinToString(","))
         }.toString()
     }
@@ -38,6 +41,7 @@ data class DailyStats(
                 sessionCount = obj.getInt("sessionCount"),
                 emergencyOverrides = obj.optInt("emergencyOverrides", 0),
                 neverMinds = obj.optInt("neverMinds", 0),
+                nightSealed = obj.optBoolean("nightSealed", false),
                 appsBlocked = obj.optString("appsBlocked", "")
                     .split(",")
                     .filter { it.isNotEmpty() }

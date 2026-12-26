@@ -1,141 +1,174 @@
 package com.joseantony.seastone.ui
 
 import android.os.Bundle
-import android.view.MenuItem
-import android.widget.TextView
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
-import com.joseantony.seastone.R
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.joseantony.seastone.AppMonitorService
 import com.joseantony.seastone.data.AppDatabase
-import com.github.mikephil.charting.charts.BarChart
-import com.github.mikephil.charting.components.XAxis
-import com.github.mikephil.charting.data.BarData
-import com.github.mikephil.charting.data.BarDataSet
-import com.github.mikephil.charting.data.BarEntry
-import com.github.mikephil.charting.formatter.ValueFormatter
-import java.text.SimpleDateFormat
-import java.util.*
+import com.joseantony.seastone.focus.Limits
+import com.joseantony.seastone.focus.UsageHistory
+import com.joseantony.seastone.focus.counted
+import com.joseantony.seastone.ui.theme.BackLink
+import com.joseantony.seastone.ui.theme.BigButton
+import com.joseantony.seastone.ui.theme.Headline
+import com.joseantony.seastone.ui.theme.Label
+import com.joseantony.seastone.ui.theme.Screen
+import com.joseantony.seastone.ui.theme.Sea
+import com.joseantony.seastone.ui.theme.body
+import com.joseantony.seastone.ui.theme.display
+import com.joseantony.seastone.ui.theme.hexPath
+import com.joseantony.seastone.ui.theme.largeText
 
+data class WeekState(
+    /** Null when there is nothing true to draw; [message] then says why. */
+    val days: List<UsageHistory.Day>?,
+    val message: String?,
+    val needsAccess: Boolean,
+    val neverMinds: Int,
+    val nights: Int,
+    val emergencies: Int
+)
+
+/** "Your week": one stone for each half hour on the picked apps. */
 class StatsActivity : AppCompatActivity() {
 
-    private lateinit var database: AppDatabase
-    private lateinit var tvTotalBlocked: TextView
-    private lateinit var tvTotalFocusTime: TextView
-    private lateinit var tvTodayAttempts: TextView
-    private lateinit var tvTodayTime: TextView
-    private lateinit var chart: BarChart
+    private var week by mutableStateOf<WeekState?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentWithToolbar(R.layout.activity_stats)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        supportActionBar?.title = "Focus Statistics"
-
-        database = AppDatabase.getInstance(this)
-
-        initViews()
-        loadStats()
+        setContent {
+            week?.let { WeekScreen(it, { Permissions.openUsageAccess(this) }, ::finish) }
+        }
     }
 
-    private fun initViews() {
-        tvTotalBlocked = findViewById(R.id.tvTotalBlocked)
-        tvTotalFocusTime = findViewById(R.id.tvTotalFocusTime)
-        tvTodayAttempts = findViewById(R.id.tvTodayAttempts)
-        tvTodayTime = findViewById(R.id.tvTodayTime)
-        chart = findViewById(R.id.chartWeekly)
+    override fun onResume() {
+        super.onResume()
+        week = load()
     }
 
-    private fun loadStats() {
-        // Total stats
-        val totalAttempts = database.getTotalBlockedAttempts()
-        val totalFocusMinutes = database.getTotalFocusTimeMinutes()
-
-        tvTotalBlocked.text = totalAttempts.toString()
-        tvTotalFocusTime.text = formatDuration(totalFocusMinutes)
-
-        // Today's stats
-        val todayStats = database.getDailyStats()
-        tvTodayAttempts.text = todayStats.blockedAttempts.toString()
-        tvTodayTime.text = "${todayStats.focusTimeMinutes} min"
-
-        val weekOverrides = database.getWeeklyStats().sumOf { it.emergencyOverrides }
-        findViewById<TextView>(R.id.tvOverrides).text =
-            "Emergency overrides: ${todayStats.emergencyOverrides} today, $weekOverrides in 7 days"
-
-        // Weekly chart
-        setupWeeklyChart()
+    private fun load(): WeekState {
+        val database = AppDatabase.getInstance(this)
+        val stats = database.getWeeklyStats()
+        val apps = database.getBlockedApps() + Limits.get(this).limitedApps()
+        val access = AppMonitorService.hasUsageAccess(this)
+        val days = if (access && apps.isNotEmpty()) UsageHistory.week(this, apps) else null
+        val message = when {
+            !access -> "Allow Usage access to see how long you used your apps."
+            apps.isEmpty() -> "Pick some apps first. Then this page fills up."
+            days == null -> "No data yet. Come back tomorrow."
+            else -> null
+        }
+        return WeekState(
+            days, message, !access,
+            stats.sumOf { it.neverMinds }, stats.count { it.nightSealed },
+            stats.sumOf { it.emergencyOverrides }
+        )
     }
+}
 
-    private fun formatDuration(minutes: Long): String {
-        return when {
-            minutes < 60 -> "$minutes min"
-            minutes < 1440 -> {
-                val hours = minutes / 60
-                "$hours hr"
+private const val STONE_MINUTES = 30
+private const val MOST_STONES = 12
+
+@Composable
+fun WeekScreen(state: WeekState, onAccess: () -> Unit, onBack: () -> Unit) = Screen {
+    BackLink("Home", onBack)
+    val days = state.days
+    if (days == null) {
+        Headline("Your week", 56, modifier = Modifier.padding(top = 8.dp))
+        Label(state.message.orEmpty(), body(18), Modifier.padding(top = 16.dp).testTag("tvWeekMessage"))
+        if (state.needsAccess) {
+            Spacer(Modifier.height(24.dp))
+            BigButton("Allow Usage access", Sea.Dark, Sea.Lime, onAccess)
+        }
+    } else {
+        val total = days.sumOf { it.minutes ?: 0L }
+        Headline(
+            "${Times.duration(total * 60_000).let { if (total == 0L) "0 min" else it }}\non your apps",
+            56, modifier = Modifier.padding(top = 8.dp)
+        )
+        Label("Each stone is 30 minutes. Fewer is better.", body(17), Modifier.padding(top = 12.dp))
+        if (days.any { it.minutes == null }) {
+            Label("A dash means the phone kept no record for that day.", body(15), Modifier.padding(top = 4.dp))
+        }
+        Wall(days)
+    }
+    Spacer(Modifier.height(32.dp))
+    val facts = listOf(
+        state.neverMinds to if (state.neverMinds == 1) "time you said never mind" else "times you said never mind",
+        state.nights to if (state.nights == 1) "night sealed" else "nights sealed",
+        state.emergencies to if (state.emergencies == 1) "emergency use" else "emergency uses"
+    )
+    if (largeText()) {
+        facts.forEach { (number, words) -> Label("$number $words", body(18, weight = FontWeight.Bold)) }
+    } else {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+            facts.forEach { (number, words) ->
+                Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+                    Label("$number", display(48, Sea.Dark))
+                    Label(words, body(15))
+                }
             }
-            else -> {
-                val days = minutes / 1440
-                val hours = (minutes % 1440) / 60
-                "$days d $hours hr"
-            }
         }
     }
+}
 
-    private fun setupWeeklyChart() {
-        val weeklyStats = database.getWeeklyStats()
-        val entries = mutableListOf<BarEntry>()
-        val labels = mutableListOf<String>()
-
-        val dateFormat = SimpleDateFormat("EEE", Locale.getDefault())
-
-        weeklyStats.forEachIndexed { index, stats ->
-            entries.add(BarEntry(index.toFloat(), stats.focusTimeMinutes.toFloat()))
-            labels.add(dateFormat.format(parseDate(stats.dateKey)))
-        }
-
-        val dataSet = BarDataSet(entries, "Focus Time (minutes)").apply {
-            color = ContextCompat.getColor(this@StatsActivity, R.color.primary)
-            valueTextColor = ContextCompat.getColor(this@StatsActivity, R.color.text_primary)
-            valueTextSize = 10f
-        }
-
-        val barData = BarData(dataSet)
-        chart.data = barData
-
-        chart.apply {
-            description.isEnabled = false
-            xAxis.apply {
-                position = XAxis.XAxisPosition.BOTTOM
-                valueFormatter = object : ValueFormatter() {
-                    override fun getFormattedValue(value: Float): String {
-                        return labels.getOrNull(value.toInt()) ?: ""
+/** A column of stones for each day. */
+@Composable
+private fun Wall(days: List<UsageHistory.Day>) {
+    val stones = days.map { day -> day.minutes?.let { ((it + STONE_MINUTES / 2) / STONE_MINUTES).toInt() } }
+    val height = ((stones.maxOfOrNull { it ?: 0 } ?: 0) + 1).coerceIn(6, MOST_STONES)
+    Row(Modifier.fillMaxWidth().padding(top = 32.dp), Arrangement.spacedBy(4.dp), Alignment.Bottom) {
+        days.forEachIndexed { index, day ->
+            val said = day.minutes?.let { counted(it.toInt(), "minute") } ?: "no record"
+            Column(
+                Modifier.weight(1f).semantics(mergeDescendants = true) {
+                    contentDescription = "${day.name}: $said"
+                },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                val filled = stones[index]
+                // 0.866 is the width of a pointed-top hexagon for its height.
+                Canvas(Modifier.fillMaxWidth().aspectRatio(0.866f / (1 + (height - 1) * 0.76f))) {
+                    val stone = androidx.compose.ui.geometry.Size(size.width, size.width / 0.866f)
+                    for (level in 0 until height) {
+                        val top = size.height - stone.height - level * stone.height * 0.76f
+                        drawContext.transform.translate(0f, top)
+                        val path = hexPath(stone, 0.75.dp.toPx())
+                        if (filled != null && level < filled) {
+                            drawPath(path, Sea.Dark)
+                        } else if (filled != null) {
+                            drawPath(path, Sea.Line, style = Stroke(1.dp.toPx()))
+                        }
+                        drawContext.transform.translate(0f, -top)
                     }
                 }
-                granularity = 1f
+                Label(
+                    if (filled == null) "\u2013" else day.name.take(1), body(16, weight = FontWeight.Bold),
+                    Modifier.padding(top = 10.dp), TextAlign.Center
+                )
             }
-            axisLeft.apply {
-                axisMinimum = 0f
-            }
-            axisRight.isEnabled = false
-            legend.isEnabled = true
-            invalidate()
-        }
-    }
-
-    private fun parseDate(dateKey: String): Date {
-        val parts = dateKey.split("-")
-        val calendar = Calendar.getInstance()
-        calendar.set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt())
-        return calendar.time
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        return when (item.itemId) {
-            android.R.id.home -> {
-                finish()
-                true
-            }
-            else -> super.onOptionsItemSelected(item)
         }
     }
 }
