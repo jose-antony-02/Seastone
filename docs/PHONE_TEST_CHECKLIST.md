@@ -36,8 +36,8 @@ Do the steps in order. Keep another phone or a clock nearby. If you get stuck, r
 
 ## D. Widget
 
-22. With nothing sealed, the widget's **Seal all** button seals. Then it says **Open** and cannot stop it. Check its font and colours.
-23. With nothing sealed, switch accessibility off. The widget says **Open**, not **Seal all**. Switch it back on.
+22. With nothing sealed, the widget's **Seal all** button seals. Then it says **Open Seastone**, which only opens the app, and cannot stop it. Check its font and colours.
+23. With nothing sealed, switch accessibility off. The widget says **Open Seastone**, not **Seal all**. Switch it back on.
 24. The widget shows a timer, Night seal and "Emergency apps open until". Notifications show the small stone icon.
 
 ## E. Protection (start a short seal of 15 minutes)

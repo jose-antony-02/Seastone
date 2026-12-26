@@ -71,7 +71,7 @@ class EscapesTest {
         val view = shadowOf(android.appwidget.AppWidgetManager.getInstance(app)).getViewFor(id)
         val text = view.findViewById<TextView>(R.id.widgetStatus).text.toString()
         assertTrue(text, "Timer until" in text && "Night seal until" in text && "Emergency apps open until" in text)
-        assertEquals("Open", view.findViewById<TextView>(R.id.widgetButton).text.toString())
+        assertEquals("Open Seastone", view.findViewById<TextView>(R.id.widgetButton).text.toString())
     }
 
     private fun assertAppsOnlyGrow() {

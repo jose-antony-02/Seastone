@@ -8,5 +8,5 @@
     <string name="open_app_info">Open App info</string>
     <string name="phone_says_no_steps">If your phone will not let you switch Seastone on:\n\n1. Tap Open App info.\n2. Tap the three dots at the top.\n3. Tap Allow restricted settings.\n4. Come back and switch it on.</string>
     <string name="widget_nothing_sealed">Nothing sealed</string>
-    <string name="widget_open">Open</string>
+    <string name="widget_open">Open Seastone</string>
 </resources>

@@ -106,6 +106,17 @@ class ScreenshotTest {
         )
     }
 
+    @Test fun homeEmergency() = shoot("05-home-emergency") {
+        HomeScreen(
+            Home.Stones(
+                listOf(
+                    AppStone("a", "Gallery", "Open now"), AppStone("b", "Maps", "Open now"),
+                    AppStone("c", "Reddit", "Sealed", 1f, true)
+                ), "10 PM", null, "Emergency apps are open until 4 PM", false
+            ), HomeActions()
+        )
+    }
+
     @Test fun allSealed() = shoot("06-seal-all-running") {
         HomeScreen(
             Home.AllSealed(

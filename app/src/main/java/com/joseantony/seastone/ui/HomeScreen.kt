@@ -209,9 +209,9 @@ private fun StonesScreen(home: Home.Stones, actions: HomeActions) = Screen {
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-private fun Modifier.sealStone(shape: Shape, actions: HomeActions, enabled: Boolean) =
+private fun Modifier.sealStone(shape: Shape, actions: HomeActions) =
     testTag("btnSealAll").clip(shape).combinedClickable(
-        enabled = enabled, role = Role.Button,
+        role = Role.Button,
         onLongClickLabel = "Seal every app", onLongClick = actions.sealAll,
         onClick = actions.holdHint
     )
@@ -224,11 +224,15 @@ private fun AppWall(home: Home.Stones, actions: HomeActions) = Wall { radius ->
     Honeycomb(rowsFor(cells.size + 1), radius) {
         cells.take(middle).forEach { Cell(it, radius, actions) }
         val open = home.notice == null
-        HexStone(radius, if (open) Sea.Lime else Sea.Light, Modifier.sealStone(HexShape, actions, open)) {
-            Label(
-                if (open) "SEAL\nALL" else "OPEN", display(34, Sea.Dark),
-                align = TextAlign.Center
-            )
+        if (open) {
+            HexStone(radius, Sea.Lime, Modifier.sealStone(HexShape, actions)) {
+                Label("SEAL\nALL", display(34, Sea.Dark), align = TextAlign.Center)
+            }
+        } else {
+            // Only says what is going on: it is not a button.
+            HexStone(radius, Sea.DarkStone) {
+                Label("EMERGENCY\nTIME", display(22, Sea.Stone), align = TextAlign.Center)
+            }
         }
         cells.drop(middle).forEach { Cell(it, radius, actions) }
     }
@@ -272,7 +276,7 @@ private fun Cell(app: AppStone?, radius: Dp, actions: HomeActions) {
 @Composable
 private fun AppList(home: Home.Stones, actions: HomeActions) {
     if (home.notice == null) {
-        BigButton("Seal all (hold)", Sea.Lime, Sea.Dark, {}, Modifier.sealStone(androidx.compose.ui.graphics.RectangleShape, actions, true))
+        BigButton("Seal all (hold)", Sea.Lime, Sea.Dark, {}, Modifier.sealStone(androidx.compose.ui.graphics.RectangleShape, actions))
         Spacer(Modifier.height(12.dp))
     }
     home.apps.forEach { app ->
