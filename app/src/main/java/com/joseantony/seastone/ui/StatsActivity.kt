@@ -127,7 +127,7 @@ fun WeekScreen(state: WeekState, onAccess: () -> Unit, onBack: () -> Unit) = Scr
     } else {
         val total = days.sumOf { it.minutes ?: 0L }
         Headline(
-            "${TimeReport.used(total)}\non your apps",
+            "${TimeReport.used(total)}\nin 7 days",
             56, modifier = Modifier.padding(top = 8.dp)
         )
         Label("Each stone is 30 minutes. Fewer is better.", body(17), Modifier.padding(top = 12.dp))
