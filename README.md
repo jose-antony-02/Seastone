@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/logo.svg" width="110" alt="Seastone logo"></p>
+
 # Seastone
 
 Seastone is a free Android app that helps you put your phone down. You pick the apps that eat your time, and Seastone **seals** them: they stay shut. It can also make your phone quiet and simple at night.
