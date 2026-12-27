@@ -30,6 +30,7 @@ import com.joseantony.seastone.focus.NightAction
 import com.joseantony.seastone.focus.NightGuard
 import com.joseantony.seastone.focus.NightRules
 import com.joseantony.seastone.focus.NightScreens
+import com.joseantony.seastone.focus.SystemLookups
 import com.joseantony.seastone.focus.ScreenInfo
 import com.joseantony.seastone.focus.Seals
 import com.joseantony.seastone.focus.TamperRules
@@ -53,6 +54,12 @@ class SeastoneAccessibilityService : AccessibilityService() {
     /** The package of the active window. Replaceable in tests. */
     internal var readActivePackage: () -> String? =
         { rootInActiveWindow?.packageName?.toString() }
+
+    /** An app's window on the screen; [active] is the one being used. */
+    internal data class AppWindow(val packageName: String, val active: Boolean)
+
+    /** Every app window on screen, or null if unknown. Replaceable in tests. */
+    internal var readWindows: () -> List<AppWindow>? = { null }
 
     /** Counts activity openings, to drop window answers that one has overtaken. */
     private var activityOpenings = 0
@@ -242,6 +249,24 @@ class SeastoneAccessibilityService : AccessibilityService() {
             return
         }
 
+        // A home screen's news often arrives after the app opened from it, so at
+        // night it is only acted on if that home screen really is in front.
+        if (FocusState.get(this).isNightBlockingNow() && packageName in SystemLookups.get(this).homes) {
+            val time = event.eventTime
+            withActivePackage { active ->
+                when (active) {
+                    packageName -> {
+                        latestActivity = packageName
+                        check(packageName)
+                    }
+                    // Unreadable: believe it unless something newer has opened.
+                    null -> if (time >= lastOpenedAt) check(packageName)
+                    else -> checkWhenInFront(packageName, 0)
+                }
+            }
+            return
+        }
+
         // An activity that has just opened says by itself what is in front.
         val fresh = SystemClock.uptimeMillis() - event.eventTime <= FRESH_EVENT_MILLIS &&
             event.eventTime >= lastOpenedAt
@@ -422,8 +447,11 @@ class SeastoneAccessibilityService : AccessibilityService() {
             if (guard.isSuspended(now)) return@withActivePackage
             guard.failOpen(now, ::logFailure) {
                 // Overtaken or unreadable: judge the newest activity, else the one covered.
-                // A window that still reads as ours may be one already left.
-                val stale = active == packageName && latestActivity != null && latestActivity != packageName
+                // A home screen, or a page of ours no longer showing, may still read
+                // as in front after it was left.
+                val left = active == packageName && NightScreens.visible == 0 ||
+                    active in SystemLookups.get(this).homes
+                val stale = left && latestActivity != null && latestActivity != active
                 val front = active?.takeUnless { stale } ?: latestActivity ?: over
                 val situation = DeviceSignals.situation(this, FocusState.get(this), front)
                 if (NightRules.decide(situation, DeviceSignals.apps(this)) == NightAction.SHOW_SCREEN) {
