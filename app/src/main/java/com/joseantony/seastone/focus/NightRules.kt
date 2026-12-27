@@ -55,19 +55,24 @@ object NightRules {
 }
 
 /**
- * Limits automatic locking, and gives up for a while when something is wrong, so
- * that a fault can never leave the user in a lock loop. Times are monotonic.
+ * Limits automatic locking, and eases off for a while when something is wrong, so
+ * that a fault can never leave the user in a lock loop. A night screen that will
+ * not show leads to a weaker guard; an error stops enforcing. Times are monotonic.
  */
 class NightGuard {
     private val locks = ArrayDeque<Long>()
     private var lastFailure: Long? = null
     private var suspendedUntil = 0L
+    private var weakUntil = 0L
 
     fun isSuspended(now: Long) = now < suspendedUntil
 
     fun suspend(now: Long) {
         suspendedUntil = now + SUSPEND_MILLIS
     }
+
+    /** Whether to guard without the night screen: send strangers Home instead. */
+    fun isWeak(now: Long) = now < weakUntil
 
     fun tryLock(now: Long): Boolean {
         if (isSuspended(now)) return false
@@ -83,13 +88,14 @@ class NightGuard {
 
     /**
      * The screen did not appear. Lock the first time. If it fails again soon,
-     * stop enforcing for a while so that the phone app can certainly be used.
+     * guard more weakly for a while: the home screen and the phone app are left
+     * usable, so calls always work.
      */
     fun screenFailed(now: Long): NightAction {
         val previous = lastFailure
         lastFailure = now
         if (previous != null && now - previous < FAILURE_WINDOW_MILLIS) {
-            suspend(now)
+            weakUntil = now + SUSPEND_MILLIS
             return NightAction.ALLOW
         }
         return if (tryLock(now)) NightAction.LOCK else NightAction.ALLOW

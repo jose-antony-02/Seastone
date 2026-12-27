@@ -53,13 +53,13 @@ class NightRulesTest {
         assertTrue(guard.tryLock(62_000))
     }
 
-    @Test fun aScreenThatKeepsFailingGivesUp() {
+    @Test fun aScreenThatKeepsFailingLeavesAWeakerGuardNotNone() {
         val guard = NightGuard()
         assertEquals(NightAction.LOCK, guard.screenFailed(1000))
         assertEquals(NightAction.ALLOW, guard.screenFailed(30_000))
-        assertTrue(guard.isSuspended(31_000))
-        assertFalse(guard.tryLock(31_000))
-        assertFalse(guard.isSuspended(30_000 + NightGuard.SUSPEND_MILLIS))
+        assertTrue(guard.isWeak(31_000))
+        assertFalse(guard.isSuspended(31_000))
+        assertFalse(guard.isWeak(30_000 + NightGuard.SUSPEND_MILLIS))
     }
 
     @Test fun aShownScreenResetsTheFailureCount() {

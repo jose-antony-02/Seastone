@@ -147,6 +147,7 @@ class SeastoneAccessibilityService : AccessibilityService() {
             // The one in use, and Seastone itself, are dealt with already.
             val strangers = seen.filter { !it.active && it.packageName != packageName }
                 .map { it.packageName }
+                .filter { !guard.isWeak(now) || !staysWhenWeak(it) }
                 .filter {
                     NightRules.decide(DeviceSignals.situation(this, state, it), apps) == NightAction.SHOW_SCREEN
                 }
@@ -166,7 +167,9 @@ class SeastoneAccessibilityService : AccessibilityService() {
 
     /** The night screen first, then Home as well, and at last a locked phone. */
     private fun shutWindow(stranger: String) {
-        if (NightScreens.visible == 0) {
+        if (NightGuard.shared.isWeak(SystemClock.elapsedRealtime())) {
+            performGlobalAction(GLOBAL_ACTION_HOME)
+        } else if (NightScreens.visible == 0) {
             showNightScreen(stranger)
         } else if (!sentHomeForWindow) {
             sentHomeForWindow = true
@@ -499,8 +502,13 @@ class SeastoneAccessibilityService : AccessibilityService() {
         return guard.failOpen(now, ::logFailure) {
             val apps = DeviceSignals.apps(this)
             val situation = DeviceSignals.situation(this, state, packageName)
-            if (NightRules.decide(situation, apps) == NightAction.SHOW_SCREEN) {
+            val shut = NightRules.decide(situation, apps) == NightAction.SHOW_SCREEN
+            if (shut && !guard.isWeak(now)) {
                 showNightScreen(packageName)
+                true
+            } else if (shut && !staysWhenWeak(packageName)) {
+                // Needs no screen of ours, so it works when that will not show.
+                performGlobalAction(GLOBAL_ACTION_HOME)
                 true
             } else {
                 // Calling must stay possible even if the dialer is on the block list.
@@ -508,6 +516,10 @@ class SeastoneAccessibilityService : AccessibilityService() {
             }
         }
     }
+
+    /** Left alone by the weaker guard: somewhere to go, and the way to Emergency. */
+    private fun staysWhenWeak(packageName: String): Boolean =
+        packageName == this.packageName || packageName in SystemLookups.get(this).homes
 
     private fun showNightScreen(over: String, isRetry: Boolean = false) {
         if (screenRequested) return
@@ -530,7 +542,7 @@ class SeastoneAccessibilityService : AccessibilityService() {
             screenRequested = false
             val guard = NightGuard.shared
             val now = SystemClock.elapsedRealtime()
-            if (guard.isSuspended(now)) return@withActivePackage
+            if (guard.isSuspended(now) || guard.isWeak(now)) return@withActivePackage
             guard.failOpen(now, ::logFailure) {
                 // Overtaken or unreadable: judge the newest activity, else the one covered.
                 // A home screen, or a page of ours no longer showing, may still read

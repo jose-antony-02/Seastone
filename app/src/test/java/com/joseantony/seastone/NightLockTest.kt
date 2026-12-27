@@ -1,5 +1,6 @@
 package com.joseantony.seastone
 
+import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME
 import android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN
 import android.content.Context
 import android.content.Intent
@@ -102,7 +103,7 @@ class NightLockTest {
         assertTrue(actions.isEmpty())
     }
 
-    @Test fun locksIfTheScreenDoesNotAppearAndGivesUpIfItFailsAgain() {
+    @Test fun locksIfTheScreenDoesNotAppearThenSendsAppsHome() {
         connect()
         // The shadow never creates the activity, just like a refused launch.
         open(GAME)
@@ -110,9 +111,12 @@ class NightLockTest {
         assertTrue("one refusal is retried, not punished", actions.isEmpty())
         idle(1500)
         assertEquals(listOf(GLOBAL_ACTION_LOCK_SCREEN), actions)
+        // From now on the app is sent Home instead.
         open(GAME)
-        idle(3100)
-        assertEquals(1, actions.size)
+        idle(3100) // the second failure
+        open(GAME)
+        assertEquals(listOf(GLOBAL_ACTION_LOCK_SCREEN, GLOBAL_ACTION_HOME), actions.distinct())
+        assertEquals(1, actions.count { it == GLOBAL_ACTION_LOCK_SCREEN })
     }
 
     @Test fun leavingTheScreenQuicklyIsNotCountedAsAFailure() {
@@ -125,7 +129,7 @@ class NightLockTest {
             NightScreens.shown++
             idle(1600)
         }
-        assertTrue(!NightGuard.shared.isSuspended(android.os.SystemClock.elapsedRealtime()))
+        assertTrue(!NightGuard.shared.isWeak(android.os.SystemClock.elapsedRealtime()))
     }
 
     @Test fun overrideOpensOnlyTheEmergencyApps() {
