@@ -61,7 +61,7 @@ Do the steps in order. Keep another phone or a clock nearby. If you get stuck, r
 34c. Let the 30 minutes end, once on the page and once inside an Emergency app: the usual night screen appears, and locks when left alone.
 34d. During Emergency, press Home many times, open recent apps, and press Back out of an Emergency app. Each time you land on the Emergency page. Settings, the browser and games never open.
 34e. During Emergency, try split screen, a floating window and picture in picture (for example a video or maps) with an app that is not on the list. It is shut within a few seconds, or the phone locks. Do the same without Emergency.
-34g. Start a video in picture in picture (for example in Chrome) before Night seal begins. It closes by itself, without Home or a lock. If one will not close, the phone locks at most once for it.
+34g. Start a video in picture in picture (for example in Chrome) before Night seal begins. It closes by itself, or the phone locks once and the video is gone after you unlock (this is what Android 16 does on the emulator). It must not lock again and again.
 34h. During a call or in the dialer, with a floating window or video beside it: the phone app stays in front. Touch the floating window: it is shut.
 34f. Press Home while the 60 second wait is counting. Nothing opens; tap **Emergency** again and the count starts from 60.
 35. During the test: take a phone call, open the emergency call screen (do not dial), type with the keyboard, and let an alarm ring and stop it.
