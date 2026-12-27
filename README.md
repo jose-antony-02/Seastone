@@ -80,7 +80,7 @@ Every night from 10 PM to 10 AM, the phone only does the important things: calls
 
 Tap the **Night seal** bar at the bottom of the home screen. There you can switch it on, change the two times, or **Try it for 5 minutes** (the real Night seal, which ends by itself). Nothing there can change while it is running.
 
-If you use **Emergency** at night, you get one calm page with your Emergency apps and **Call**. It stays until the 30 minutes are over, and does not lock the phone by itself. Your normal home screen is shut too. If you press Home, go back, or open any other app, you land on this page again. That is also true for a second app in split screen or in a small floating window.
+If you use **Emergency** at night, you get one calm page with your Emergency apps and **Call**. It stays until the 30 minutes are over, and does not lock the phone by itself. Your normal home screen is shut too. If you press Home, go back, or open any other app, you land on this page again. That is also true for a second app in split screen or in a small floating window. A small video window of an app that is not on the list gets closed. While you are using the phone app, Seastone does not cover it.
 
 ### Your time
 
