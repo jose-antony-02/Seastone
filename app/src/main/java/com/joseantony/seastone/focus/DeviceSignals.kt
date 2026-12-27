@@ -58,8 +58,7 @@ object DeviceSignals {
             ownPackage = context.packageName,
             alwaysAllowed = SYSTEM_PACKAGES + SystemLookups.get(context).dialers + keyboards,
             clocks = clocks(context),
-            emergencyOpen = Limits.get(context).emergencyApps() +
-                listOfNotNull(SystemLookups.get(context).launcher),
+            emergencyOpen = Limits.get(context).emergencyApps() - SystemLookups.get(context).homes,
             isHelper = { SystemLookups.isHelper(context, it) }
         )
     }

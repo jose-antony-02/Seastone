@@ -92,13 +92,13 @@ class NightRulesTest {
         assertFalse(watch.ringing(6_000))
     }
 
-    @Test fun emergencyAccessAddsOnlyTheEmergencyAppsAndTheHomeScreen() {
-        val apps = NightApps("me", setOf("dialer"), emptySet(), emergencyOpen = setOf("maps", "launcher"))
+    @Test fun emergencyAccessAddsOnlyTheEmergencyApps() {
+        val apps = NightApps("me", setOf("dialer"), emptySet(), emergencyOpen = setOf("maps"))
         fun decide(name: String, access: Boolean) = NightRules.decide(
             NightSituation(nightBlocking = true, foreground = name, emergencyAccess = access), apps
         )
         assertEquals(NightAction.ALLOW, decide("maps", true))
-        assertEquals(NightAction.ALLOW, decide("launcher", true))
+        assertEquals(NightAction.SHOW_SCREEN, decide("launcher", true))
         assertEquals(NightAction.ALLOW, decide("dialer", true))
         assertEquals("newly installed", NightAction.SHOW_SCREEN, decide("new.app", true))
         assertEquals(NightAction.SHOW_SCREEN, decide("maps", false))
@@ -110,6 +110,7 @@ class NightRulesTest {
         assertEquals(false, NightRules.isHelper(systemApp = true, hasIcon = true))
         assertEquals(false, NightRules.isHelper(systemApp = false, hasIcon = false))
         assertEquals(false, NightRules.isHelper(systemApp = false, hasIcon = true))
+        assertEquals(false, NightRules.isHelper(systemApp = true, hasIcon = false, isHome = true))
     }
 
     @Test fun helpersOpenOnlyDuringEmergencyAccess() {

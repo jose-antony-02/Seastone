@@ -17,7 +17,13 @@ object SystemLookups {
     private const val KEEP_MILLIS = 5_000L
     private const val MOST_REMEMBERED = 200
 
-    data class Result(val keyboards: Set<String>, val launcher: String?, val dialers: Set<String>)
+    /** [homes] is every app that can be a home screen, the default [launcher] or not. */
+    data class Result(
+        val keyboards: Set<String>,
+        val launcher: String?,
+        val dialers: Set<String>,
+        val homes: Set<String>
+    )
 
     private var owner: Context? = null
     private var readAt = 0L
@@ -53,7 +59,8 @@ object SystemLookups {
             val icon = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(packageName)
             NightRules.isHelper(
                 flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0,
-                app.packageManager.queryIntentActivities(icon, 0).isNotEmpty()
+                app.packageManager.queryIntentActivities(icon, 0).isNotEmpty(),
+                packageName in get(app).homes
             )
         } catch (e: PackageManager.NameNotFoundException) {
             false
@@ -73,6 +80,9 @@ object SystemLookups {
             telecom?.defaultDialerPackage,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) telecom?.systemDialerPackage else null
         )
-        return Result(keyboards, launcher, dialers)
+        // Settings holds a stand-in home screen for starting up; it is not one to use.
+        val homes = context.packageManager.queryIntentActivities(home, 0)
+            .map { it.activityInfo.packageName }.toSet() + listOfNotNull(launcher) - "com.android.settings"
+        return Result(keyboards, launcher, dialers, homes)
     }
 }
