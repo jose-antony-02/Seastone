@@ -18,6 +18,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.joseantony.seastone.NightLockActivity
@@ -59,7 +60,18 @@ class SeastoneAccessibilityService : AccessibilityService() {
     internal data class AppWindow(val packageName: String, val active: Boolean)
 
     /** Every app window on screen, or null if unknown. Replaceable in tests. */
-    internal var readWindows: () -> List<AppWindow>? = { null }
+    internal var readWindows: () -> List<AppWindow>? = {
+        windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            .mapNotNull { window ->
+                window.root?.packageName?.toString()?.let { AppWindow(it, window.isActive) }
+            }
+    }
+
+    private var windowQueryPending = false
+    /** Apps that should not be there, at the last look beside the one in use. */
+    private var seenBeside = emptySet<String>()
+    private var cleanLooks = 0
+    private var sentHomeForWindow = false
 
     /** Counts activity openings, to drop window answers that one has overtaken. */
     private var activityOpenings = 0
@@ -82,6 +94,7 @@ class SeastoneAccessibilityService : AccessibilityService() {
                 !getSystemService(KeyguardManager::class.java).isKeyguardLocked
             // A dark or locked screen is not use.
             if (!watching) stopTiming()
+            else lookAtWindows()
             if (!tickQueryPending && watching && needsLook()) {
                 tickQueryPending = true
                 withActivePackage { active ->
@@ -90,6 +103,78 @@ class SeastoneAccessibilityService : AccessibilityService() {
                 }
             }
             handler.postDelayed(this, TICK_MILLIS)
+        }
+    }
+
+    /**
+     * The window in use is not the only one: split screen, floating windows and
+     * picture-in-picture show more. So at night every app window is looked at.
+     */
+    private fun lookAtWindows() {
+        val now = SystemClock.elapsedRealtime()
+        if (!FocusState.get(this).isNightBlockingNow() || NightGuard.shared.isSuspended(now)) {
+            seenBeside = emptySet()
+            sentHomeForWindow = false
+            return
+        }
+        if (windowQueryPending) return
+        windowQueryPending = true
+        queryExecutor.execute {
+            val seen = try {
+                readWindows()
+            } catch (e: RuntimeException) {
+                // Then only the app in use is checked, as before.
+                Log.w(TAG, "Could not read the windows", e)
+                null
+            }
+            onMain {
+                windowQueryPending = false
+                judgeWindows(seen.orEmpty())
+            }
+        }
+    }
+
+    /**
+     * Windows overlap for a moment while apps change, so a stranger beside the app
+     * in use must be there on two looks running before anything is done.
+     */
+    private fun judgeWindows(seen: List<AppWindow>) {
+        val guard = NightGuard.shared
+        val now = SystemClock.elapsedRealtime()
+        guard.failOpen(now, ::logFailure) {
+            val state = FocusState.get(this)
+            val apps = DeviceSignals.apps(this)
+            // The one in use, and Seastone itself, are dealt with already.
+            val strangers = seen.filter { !it.active && it.packageName != packageName }
+                .map { it.packageName }
+                .filter {
+                    NightRules.decide(DeviceSignals.situation(this, state, it), apps) == NightAction.SHOW_SCREEN
+                }
+                .toSet()
+            val stayed = strangers intersect seenBeside
+            seenBeside = strangers
+            cleanLooks = if (strangers.isEmpty()) cleanLooks + 1 else 0
+            if (cleanLooks >= 2) sentHomeForWindow = false
+            stayed.firstOrNull()?.let {
+                // The next step needs two new looks.
+                seenBeside = emptySet()
+                shutWindow(it)
+            }
+            true
+        }
+    }
+
+    /** The night screen first, then Home as well, and at last a locked phone. */
+    private fun shutWindow(stranger: String) {
+        if (NightScreens.visible == 0) {
+            showNightScreen(stranger)
+        } else if (!sentHomeForWindow) {
+            sentHomeForWindow = true
+            performGlobalAction(GLOBAL_ACTION_HOME)
+            showNightScreen(stranger)
+        } else {
+            sentHomeForWindow = false
+            if (NightGuard.shared.tryLock(SystemClock.elapsedRealtime())) lockPhone(this)
         }
     }
 
@@ -204,7 +289,8 @@ class SeastoneAccessibilityService : AccessibilityService() {
             packageNames = null // Monitor all packages
             feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
             notificationTimeout = 100
-            flags = AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
+            flags = AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS or
+                AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         }
         isConnected = true
         instance = this
@@ -498,6 +584,7 @@ class SeastoneAccessibilityService : AccessibilityService() {
         }
         tickQueryPending = false
         screenReadPending = false
+        windowQueryPending = false
         handler.removeCallbacksAndMessages(null)
     }
 
