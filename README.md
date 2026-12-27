@@ -4,7 +4,7 @@
 
 Seastone is a free Android app that helps you put your phone down. You pick the apps that eat your time, and Seastone **seals** them: they stay shut. It can also make your phone quiet and simple at night.
 
-**This is an early version.** Version 1.1 ran on one real phone (a OnePlus Nord CE4 with Android 16) and was tried on a pretend phone inside a computer. Version 1.2 has only been tried by automatic tests, not on any phone yet. Something may not work on yours.
+**This is an early version.** Version 1.1 ran on one real phone (a OnePlus Nord CE4 with Android 16) and was tried on a pretend phone inside a computer. Version 1.2.1 has only been tried by automatic tests, not on any phone yet. Something may not work on yours.
 
 It works on Android 8.0 or newer. There is no account, and the app cannot use the internet. What it records is kept on your phone (if your phone backs itself up to Google, the backup may include it).
 
@@ -80,7 +80,7 @@ Every night from 10 PM to 10 AM, the phone only does the important things: calls
 
 Tap the **Night seal** bar at the bottom of the home screen. There you can switch it on, change the two times, or **Try it for 5 minutes** (the real Night seal, which ends by itself). Nothing there can change while it is running.
 
-If you use **Emergency** at night, you get one calm page with your Emergency apps and **Call**. It stays until the 30 minutes are over, and does not lock the phone by itself. Opening any other app brings you back to it.
+If you use **Emergency** at night, you get one calm page with your Emergency apps and **Call**. It stays until the 30 minutes are over, and does not lock the phone by itself. Your normal home screen is shut too. If you press Home, go back, or open any other app, you land on this page again. That is also true for a second app in split screen or in a small floating window.
 
 ### Your time
 
@@ -104,7 +104,7 @@ You can add a small Seastone box to your phone's home screen. It shows what is s
 
 | Permission | Why |
 |---|---|
-| Accessibility (needed) | To see which app is open, so it can close a sealed one. If you chose **Protect**, it also reads the words on Settings and uninstall screens while something is sealed. Nothing is saved or sent anywhere. |
+| Accessibility (needed) | To see which apps are on the screen, so it can close a sealed one. If you chose **Protect**, it also reads the words on Settings and uninstall screens while something is sealed. Nothing is saved or sent anywhere. |
 | Device admin (needed) | To lock the screen at night, and so the app is not removed by accident. It asks for nothing else. |
 | Notifications (your choice) | To remind you before Night seal starts, and when a daily limit is nearly used up. |
 | Usage access (your choice) | To show how long you use your apps, and as a backup if accessibility stops. |

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Seastone</string>
-    <string name="accessibility_service_description">Seastone sees which app is in front so that it can block the apps you chose, time apps with a daily limit and run Night seal. If you turn on protection, while something is sealed it also reads the text of Settings and uninstall screens, to recognise the pages that would switch Seastone off. Nothing is stored or sent anywhere.</string>
+    <string name="accessibility_service_description">Seastone sees which apps are on the screen so that it can block the apps you chose, time apps with a daily limit and run Night seal. If you turn on protection, while something is sealed it also reads the text of Settings and uninstall screens, to recognise the pages that would switch Seastone off. Nothing is stored or sent anywhere.</string>
     <string name="admin_description">Seastone uses device admin only to lock the screen for Night seal, and so that it cannot be uninstalled by accident.</string>
     <string name="accessibility_service_summary">Seals the apps you chose</string>
     <string name="phone_says_no">My phone says no</string>

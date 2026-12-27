@@ -28,9 +28,11 @@ Words on screen and in code differ a little: **Night seal** is Night Lock, a **s
   - Stricter changes apply at once. Looser ones (more minutes or openings, no limit, pause off, a new Emergency app) start at the next midnight and can be cancelled before then.
   - Apps that are always open cannot be sealed or given limits.
 - **Night seal** (default 22:00 to 10:00) allows the phone app, calls, emergency calls, the keyboard, system dialogs, ringing alarms and emergency access.
-- **Emergency access** is a 60 second wait, then 30 minutes, at most 3 times a day. It opens **only the Emergency apps** (and, at night, the home screen to reach them). Calls never count and are never limited.
-  - At night the night screen stays open and shows the Emergency apps; anything else, including Seastone's other pages, leads back to it. No 20 second lock on that page.
-  - At night it also lets through system parts with no launcher icon (photo picker, file picker and the like), so that the Emergency apps work fully. A system app with an icon (Settings, browser, camera, store) and any added app without one stay shut.
+- **Emergency access** is a 60 second wait, then 30 minutes, at most 3 times a day. It opens **only the Emergency apps** (at night every home screen stays shut). Calls never count and are never limited.
+  - At night the night screen stays open and shows the Emergency apps; anything else, including every home screen and Seastone's other pages, leads back to it. No 20 second lock on that page.
+  - At night it also lets through system parts with no launcher icon (photo picker, file picker and the like), so that the Emergency apps work fully. A system app with an icon (Settings, browser, camera, store) and any added app without one stay shut. A home screen is never one of these parts, though it has no icon.
+  - While Night seal is on, every app window is checked, not only the one in use (split screen, floating, picture in picture). A stranger seen on two looks gets the night screen, then Home, then a lock (at most 4 locks a minute).
+  - If the night screen twice cannot be shown within 5 minutes, a weaker guard runs for 10 minutes: the home screen, the phone app and Seastone stay usable and other apps are sent Home. Only an error switches the guard off.
 - **Emergency apps** (Settings) start as the phone's gallery, email, maps and messages apps, where found. Browsers are never picked automatically. During first setup an app is added at once. First setup ends for good at the first of: **Done** on that screen, a seal, timer or night starting outside the first walk through the picked apps, or a seal or limit first closing an app.
 - **App list** shows every app with a launcher icon, plus anything already picked, most used first when Usage access is allowed. Seastone, phone, contacts, camera, Settings, the home screen, keyboards and emergency apps cannot be picked. A clock app opens while its alarm rings. The Google app can be sealed. A sealed app cannot be removed from the list.
 - **Your time** reads Android's usage events off the main thread. A visit under 3 seconds is not an opening (the daily limit's own count is unchanged); coming back within 30 seconds is the same opening. A shutdown ends a visit, and a startup with no shutdown (flat battery) ends it at the last recorded event. The guess is asked once a day from 15 minutes, and home hides the total until then. "Usual" is the average of the earlier full days (up to 7) that the phone still has records for; within 5 minutes is "Same as usual". Other apps are the top 5 with a launcher icon.
@@ -41,7 +43,7 @@ Words on screen and in code differ a little: **Night seal** is Night Lock, a **s
 
 | Permission | Needed | Why |
 |---|---|---|
-| Accessibility service | Yes | Sees which app is in front, to close sealed ones. With protection on, also reads the text of Settings and uninstall screens while something is sealed. Times apps that have a limit. |
+| Accessibility service | Yes | Sees which apps are on screen, to close sealed ones. With protection on, also reads the text of Settings and uninstall screens while something is sealed. Times apps that have a limit. |
 | Device admin (lock screen only) | Yes | Locks the screen for Night seal on Android 8, and stops casual uninstalling. |
 | Notifications | Optional | Reminders. Asked when you first seal something (Android 13+). |
 | Usage access | Optional | Backup blocking (seals and timers, not limits) if the accessibility service stops. Shows Your time and average use, and fills in limited-app time the service missed. |

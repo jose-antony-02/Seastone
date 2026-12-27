@@ -61,11 +61,11 @@ Asking for the active window (`getRootInActiveWindow`) waits up to 5 seconds for
 - Dialogs, popups, overlays and late events are checked against the active window, on a background thread.
 - A window answer is dropped if another activity has opened since it was asked for.
 - If the window has not caught up with an event, it is asked again several times over about 2 seconds.
-- Keyboard, launcher and dialer lookups are cached for 5 seconds.
+- Keyboard, launcher, home app and dialer lookups are cached for 5 seconds.
 
 Order of checks:
 
-1. Night Lock: only the phone, keyboard, system dialogs and ringing alarm apps are allowed; during emergency access also the Emergency apps, the home screen and system parts without an icon (`NightRules.isHelper`). The service only ever opens the night screen, and the screen only closes itself when the night is over.
+1. Night Lock: only the phone, keyboard, system dialogs and ringing alarm apps are allowed; during emergency access also the Emergency apps, system parts without an icon (`NightRules.isHelper`, never a home screen). Every app window is checked, not only the active one. The service only ever opens the night screen, and the screen only closes itself when the night is over.
 2. Protection: go Home from a page that would disable Seastone.
 3. The app (`AppRules`): always open or an Emergency app during emergency access, then sealed, set times or timer, then (unless a call inside an app is on, or something is ringing) used up, then pause.
 4. Locked or used up: go Home, then show `BlockActivity`. Pause: show `PauseActivity` over the app. Otherwise, time the app if it has a limit.
@@ -76,7 +76,7 @@ Never blocked, whatever the list says (`Blocker.neverBlocked`): Seastone, the la
 
 `AppMonitorService` is a fallback using usage access, active only while the accessibility service is not connected.
 
-Night Lock limits its own screen locking and suspends itself after repeated failures, so a fault cannot leave the phone unusable.
+Night Lock limits its own screen locking, sends apps Home instead when its screen repeatedly cannot be shown, and suspends itself after an error, so a fault cannot leave the phone unusable.
 
 ## Design decisions
 
