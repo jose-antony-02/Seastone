@@ -78,6 +78,22 @@ object DeviceSignals {
     /** Parts of the system that open over other apps and must never be closed. */
     fun isSystemPart(packageName: String): Boolean = packageName in SYSTEM_PACKAGES
 
+    /**
+     * Whether [packageName] is where calls and emergencies are handled, which must
+     * never be covered or locked away for the sake of another window.
+     */
+    fun isPhoneApp(context: Context, packageName: String): Boolean =
+        packageName in PHONE_PACKAGES || packageName in SystemLookups.get(context).dialers
+
+    private val PHONE_PACKAGES = setOf(
+        "com.android.phone",
+        "com.android.server.telecom",
+        "com.android.incallui",
+        "com.samsung.android.incallui",
+        "com.android.emergency",
+        "com.google.android.apps.safetyhub"
+    )
+
     /** Settings is deliberately absent. */
     private val SYSTEM_PACKAGES = setOf(
         "android",

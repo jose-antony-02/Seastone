@@ -477,6 +477,126 @@ class NightEmergencyTest {
         assertEquals(asked + 1, launches)
     }
 
+    private var closings = 0
+
+    /** [packageName] in a small video window over [active]. */
+    private fun video(active: String, packageName: String = "com.game", dismiss: () -> Boolean = { false }) {
+        windows = listOf(
+            SeastoneAccessibilityService.AppWindow(active, true),
+            SeastoneAccessibilityService.AppWindow(packageName, false, true) { closings++; dismiss() }
+        )
+    }
+
+    private fun onlyWindow(active: String) {
+        windows = listOf(SeastoneAccessibilityService.AppWindow(active, true))
+    }
+
+    @Test fun aVideoWindowIsClosedAtOnce() {
+        state.startOverride()
+        showScreen()
+        video(app.packageName) { onlyWindow(app.packageName); true }
+        run(10)
+        assertEquals(1, closings)
+        assertEquals(0, homes)
+        assertEquals(0, locks)
+    }
+
+    @Test fun aVideoThatIsTheActiveWindowIsClosedToo() {
+        state.startOverride()
+        showScreen()
+        windows = listOf(
+            SeastoneAccessibilityService.AppWindow("com.game", true, true) {
+                closings++
+                windows = null
+                true
+            }
+        )
+        run(5)
+        assertEquals(1, closings)
+        assertEquals(0, locks)
+    }
+
+    @Test fun aVideoThatWillNotCloseLocksOnlyOnce() {
+        state.startOverride()
+        showScreen()
+        video(app.packageName)
+        run(90)
+        assertTrue(closings > 0)
+        assertTrue(homes > 0)
+        assertEquals(1, locks)
+        assertFalse(page.isFinishing)
+    }
+
+    @Test fun aVideoThatComesBackLaterCanLockAgain() {
+        state.startOverride()
+        showScreen()
+        video(app.packageName)
+        run(20)
+        onlyWindow(app.packageName)
+        run(5)
+        video(app.packageName)
+        run(20)
+        assertEquals(2, locks)
+    }
+
+    @Test fun anAllowedAppsVideoIsLeftAlone() {
+        state.startOverride()
+        showScreen()
+        video(app.packageName, "com.maps")
+        run(10)
+        assertEquals(0, closings)
+        assertEquals(0, homes)
+        assertEquals(0, locks)
+    }
+
+    @Test fun aFailureWhileClosingDoesNotStopTheGuard() {
+        state.startOverride()
+        showScreen()
+        video(app.packageName) { throw IllegalStateException("gone") }
+        run(20)
+        assertEquals(1, locks)
+        windows = null
+        open("com.game")
+        run(3)
+        assertEquals(app.packageName, front)
+    }
+
+    @Test fun thePhoneAppStaysInFrontBesideAVideo() {
+        open(PHONE)
+        video(PHONE)
+        run(30)
+        assertTrue(closings > 0)
+        assertEquals(0, launches)
+        assertEquals(0, homes)
+        assertEquals(0, locks)
+    }
+
+    @Test fun thePhoneAppStaysInFrontBesideAFloatingWindowUntilThatIsTouched() {
+        open(PHONE)
+        beside(PHONE, "com.game")
+        run(30)
+        assertEquals(0, launches)
+        assertEquals(0, homes)
+        assertEquals(0, locks)
+        beside("com.game", PHONE)
+        open("com.game")
+        run(2)
+        assertEquals(1, launches)
+    }
+
+    @Test fun thePhoneAppStaysWhenNoWindowIsTheActiveOne() {
+        open(PHONE)
+        // The notification shade is down: neither half is in use.
+        windows = listOf(
+            SeastoneAccessibilityService.AppWindow(PHONE, false),
+            SeastoneAccessibilityService.AppWindow("com.game", false)
+        )
+        front = "com.android.systemui"
+        run(10)
+        assertEquals(0, launches)
+        assertEquals(0, homes)
+    }
+
     private companion object {
         const val PHONE = "com.android.phone"
         const val LAUNCHER = "com.launcher"

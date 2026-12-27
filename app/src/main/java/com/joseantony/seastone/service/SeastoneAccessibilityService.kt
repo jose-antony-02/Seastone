@@ -18,6 +18,7 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
@@ -57,14 +58,34 @@ class SeastoneAccessibilityService : AccessibilityService() {
         { rootInActiveWindow?.packageName?.toString() }
 
     /** An app's window on the screen; [active] is the one being used. */
-    internal data class AppWindow(val packageName: String, val active: Boolean)
+    internal data class AppWindow(
+        val packageName: String,
+        val active: Boolean,
+        val pictureInPicture: Boolean = false,
+        /** Asks Android to close the window; false if it would not. */
+        val dismiss: () -> Boolean = { false }
+    )
 
     /** Every app window on screen, or null if unknown. Replaceable in tests. */
     internal var readWindows: () -> List<AppWindow>? = {
         windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
             .mapNotNull { window ->
-                window.root?.packageName?.toString()?.let { AppWindow(it, window.isActive) }
+                window.root?.let { root ->
+                    root.packageName?.toString()?.let {
+                        AppWindow(it, window.isActive, window.isInPictureInPictureMode) { dismiss(root) }
+                    }
+                }
             }
+    }
+
+    /** What a screen reader does to close a small video window. */
+    private fun dismiss(root: AccessibilityNodeInfo): Boolean {
+        // Usually offered by the window's root, sometimes by something just under it.
+        val children = (0 until root.childCount).asSequence().mapNotNull { root.getChild(it) }
+        val closer = (sequenceOf(root) + children).firstOrNull { node ->
+            node.actionList.any { it.id == AccessibilityNodeInfo.ACTION_DISMISS }
+        }
+        return closer?.performAction(AccessibilityNodeInfo.ACTION_DISMISS) == true
     }
 
     private var windowQueryPending = false
@@ -72,6 +93,10 @@ class SeastoneAccessibilityService : AccessibilityService() {
     private var seenBeside = emptySet<String>()
     private var cleanLooks = 0
     private var sentHomeForWindow = false
+    /** Video windows asked to close, and how many looks ago. */
+    private val videoLooks = HashMap<String, Int>()
+    /** Video windows the phone was locked for, and how many looks they have been gone. */
+    private val lockedFor = HashMap<String, Int>()
 
     /** Counts activity openings, to drop window answers that one has overtaken. */
     private var activityOpenings = 0
@@ -115,6 +140,8 @@ class SeastoneAccessibilityService : AccessibilityService() {
         if (!FocusState.get(this).isNightBlockingNow() || NightGuard.shared.isSuspended(now)) {
             seenBeside = emptySet()
             sentHomeForWindow = false
+            videoLooks.clear()
+            lockedFor.clear()
             return
         }
         if (windowQueryPending) return
@@ -129,14 +156,15 @@ class SeastoneAccessibilityService : AccessibilityService() {
             }
             onMain {
                 windowQueryPending = false
-                judgeWindows(seen.orEmpty())
+                if (seen == null) seenBeside = emptySet() else judgeWindows(seen)
             }
         }
     }
 
     /**
-     * Windows overlap for a moment while apps change, so a stranger beside the app
-     * in use must be there on two looks running before anything is done.
+     * A video window is asked to close at once. Otherwise, and for a video that
+     * will not close: windows overlap for a moment while apps change, so a stranger
+     * must be there on two looks running before anything is done.
      */
     private fun judgeWindows(seen: List<AppWindow>) {
         val guard = NightGuard.shared
@@ -144,40 +172,82 @@ class SeastoneAccessibilityService : AccessibilityService() {
         guard.failOpen(now, ::logFailure) {
             val state = FocusState.get(this)
             val apps = DeviceSignals.apps(this)
-            // The one in use, and Seastone itself, are dealt with already.
-            val strangers = seen.filter { !it.active && it.packageName != packageName }
-                .map { it.packageName }
-                .filter { !guard.isWeak(now) || !staysWhenWeak(it) }
+            // The one in use is dealt with already, unless it is a video window.
+            val strangers = seen.filter { !it.active || it.pictureInPicture }
+                .filter { it.packageName != packageName }
+                .filter { !guard.isWeak(now) || !staysWhenWeak(it.packageName) }
                 .filter {
-                    NightRules.decide(DeviceSignals.situation(this, state, it), apps) == NightAction.SHOW_SCREEN
+                    val situation = DeviceSignals.situation(this, state, it.packageName)
+                    NightRules.decide(situation, apps) == NightAction.SHOW_SCREEN
                 }
-                .toSet()
-            val stayed = strangers intersect seenBeside
-            seenBeside = strangers
+            val videos = strangers.filter { it.pictureInPicture }.associateBy { it.packageName }
+            val others = strangers.map { it.packageName }.toSet() - videos.keys
+
+            videoLooks.keys.retainAll(videos.keys)
+            lockedFor.keys.toList().forEach {
+                val gone = if (it in videos) 0 else lockedFor.getValue(it) + 1
+                if (gone >= 2) lockedFor.remove(it) else lockedFor[it] = gone
+            }
+            videos.values.forEach { video ->
+                videoLooks[video.packageName] = (videoLooks[video.packageName] ?: -1) + 1
+                close(video)
+            }
+
+            val stayed = others intersect seenBeside
+            seenBeside = others
             cleanLooks = if (strangers.isEmpty()) cleanLooks + 1 else 0
             if (cleanLooks >= 2) sentHomeForWindow = false
-            stayed.firstOrNull()?.let {
-                // The next step needs two new looks.
-                seenBeside = emptySet()
-                shutWindow(it)
-            }
+
+            // Nothing may cover or lock away the phone app while it is in use.
+            if (phoneInUse(seen)) return@failOpen true
+            val stuck = videos.keys.firstOrNull { videoLooks.getValue(it) >= 2 }
+            val target = stayed.firstOrNull() ?: stuck ?: return@failOpen true
+            // The next step needs two new looks.
+            seenBeside = emptySet()
+            if (target in videoLooks) videoLooks[target] = 0
+            shutWindow(target, target in videos)
             true
         }
     }
 
-    /** The night screen first, then Home as well, and at last a locked phone. */
-    private fun shutWindow(stranger: String) {
-        if (NightGuard.shared.isWeak(SystemClock.elapsedRealtime())) {
-            performGlobalAction(GLOBAL_ACTION_HOME)
+    /** A refusal or an error only means that it did not close. */
+    private fun close(video: AppWindow) = queryExecutor.execute {
+        try {
+            video.dismiss()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Could not close the video window", e)
+        }
+    }
+
+    /** With no window in use, as under the notification shade, a phone app on screen counts. */
+    private fun phoneInUse(seen: List<AppWindow>): Boolean {
+        val inUse = seen.filter { it.active && !it.pictureInPicture }
+        return inUse.ifEmpty { seen }.any { DeviceSignals.isPhoneApp(this, it.packageName) }
+    }
+
+    /**
+     * The night screen first, then Home as well, and at last a locked phone. A
+     * video that outlives a lock is not locked for again while it stays.
+     */
+    private fun shutWindow(stranger: String, video: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        if (NightGuard.shared.isWeak(now)) {
+            // Home would not move a video window.
+            if (!video) performGlobalAction(GLOBAL_ACTION_HOME)
         } else if (NightScreens.visible == 0) {
             showNightScreen(stranger)
+        } else if (stranger in lockedFor) {
+            return
         } else if (!sentHomeForWindow) {
             sentHomeForWindow = true
             performGlobalAction(GLOBAL_ACTION_HOME)
             showNightScreen(stranger)
         } else {
             sentHomeForWindow = false
-            if (NightGuard.shared.tryLock(SystemClock.elapsedRealtime())) lockPhone(this)
+            if (NightGuard.shared.tryLock(now)) {
+                lockPhone(this)
+                if (video) lockedFor[stranger] = 0
+            }
         }
     }
 
