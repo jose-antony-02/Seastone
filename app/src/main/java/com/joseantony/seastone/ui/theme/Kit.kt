@@ -326,7 +326,10 @@ fun BigButton(
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center
-    ) { Label(text, body(17, color, FontWeight.Bold), align = TextAlign.Center) }
+    ) {
+        // An app's name can be on a button: a long word shrinks, it is not broken.
+        FitText(text, body(17, color, FontWeight.Bold), align = TextAlign.Center)
+    }
 }
 
 /** A light card holding one row. */
