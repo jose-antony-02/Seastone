@@ -32,6 +32,8 @@ import android.view.View
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import com.joseantony.seastone.ui.EmergencyPlan
+import com.joseantony.seastone.ui.NightEmergency
+import com.joseantony.seastone.ui.NightEmergencyScreen
 import com.joseantony.seastone.ui.EmergencyScreen
 import com.joseantony.seastone.ui.PauseScreen
 import com.joseantony.seastone.ui.PickScreen
@@ -147,6 +149,22 @@ class ScreenshotTest {
             TimeActions()
         )
     }
+
+    private fun nightEmergency(name: String, names: List<String>) = shoot(name) {
+        NightEmergencyScreen(NightEmergency("11:45\u00a0PM", "29\u00a0min", names.map { it to it }), {}, {})
+    }
+
+    @Test fun nightEmergencyOneApp() = nightEmergency("21-night-emergency-1", listOf("Maps"))
+
+    @Test fun nightEmergencyNineApps() = nightEmergency(
+        "21-night-emergency-9",
+        listOf("Clock", "Gallery", "Gmail", "Maps", "Messages", "Music", "Notes", "Photos", "WhatsApp")
+    )
+
+    @Test fun nightEmergencyLongNames() = nightEmergency(
+        "21-night-emergency-long",
+        listOf("YouTube Music", "Geschwindigkeitsbegrenzung", "Google Maps Navigation")
+    )
 
     @Test fun emergencyApps() = shoot("10-emergency-apps") {
         EmergencyAppsScreen(

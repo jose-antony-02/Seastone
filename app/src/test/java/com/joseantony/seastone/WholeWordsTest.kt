@@ -15,6 +15,8 @@ import com.joseantony.seastone.ui.AppStone
 import com.joseantony.seastone.ui.Home
 import com.joseantony.seastone.ui.HomeActions
 import com.joseantony.seastone.ui.HomeScreen
+import com.joseantony.seastone.ui.NightEmergency
+import com.joseantony.seastone.ui.NightEmergencyScreen
 import com.joseantony.seastone.ui.PauseScreen
 import com.joseantony.seastone.ui.SessionScreen
 import com.joseantony.seastone.ui.SetTimesScreen
@@ -78,6 +80,10 @@ class WholeWordsTest {
     private fun whole(content: @Composable () -> Unit) = assertEquals(emptyList<String>(), broken(content))
 
     @Test fun nightScreen() = whole { NightScreen("12:15\u00a0AM", "$duration to go", {}, {}, {}) }
+
+    @Test fun nightEmergency() = whole {
+        NightEmergencyScreen(NightEmergency(time, duration, listOf("a" to long, "b" to "YouTube Music")), {}, {})
+    }
 
     @Test fun appPageWithALongName() = whole {
         AppScreen(AppPage(long, choice = Choice.OPEN), AppActions())
