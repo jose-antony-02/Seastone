@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.joseantony.seastone.NightLockActivity
 import com.joseantony.seastone.data.AppDatabase
 import com.joseantony.seastone.focus.Blocker
 import com.joseantony.seastone.focus.FocusController
@@ -150,6 +151,13 @@ class EmergencyOverrideActivity : AppCompatActivity() {
 
         val message = if (started) "Emergency apps are open for 30 minutes" else "Nothing to open right now"
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        // At night the apps are opened from the night screen, whatever was underneath.
+        if (started && state.nightEndsAt() != null) {
+            startActivity(
+                Intent(this, NightLockActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            )
+        }
         finish()
     }
 
