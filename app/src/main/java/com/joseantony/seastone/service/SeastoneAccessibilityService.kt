@@ -235,6 +235,13 @@ class SeastoneAccessibilityService : AccessibilityService() {
         className?.takeIf { !it.startsWith("android.") }
             ?.let { activityClass = packageName to it }
 
+        // The night screen's own news never calls for the night screen: by the
+        // time it arrives, an allowed app may be in front. The tick still looks.
+        if (packageName == this.packageName && className == NightLockActivity::class.java.name) {
+            latestActivity = packageName
+            return
+        }
+
         // An activity that has just opened says by itself what is in front.
         val fresh = SystemClock.uptimeMillis() - event.eventTime <= FRESH_EVENT_MILLIS &&
             event.eventTime >= lastOpenedAt
@@ -248,7 +255,12 @@ class SeastoneAccessibilityService : AccessibilityService() {
 
         // A dialog, popup, overlay or late event: ask what is really in front.
         withActivePackage { active ->
-            if (active == null || active == packageName) {
+            // Old news from Seastone must not cover an app opened since.
+            val overtaken = active == null && packageName == this.packageName &&
+                latestActivity != null && latestActivity != packageName
+            if (overtaken) {
+                return@withActivePackage
+            } else if (active == null || active == packageName) {
                 check(packageName)
             } else {
                 // Either an app already left, or the window has not caught up yet.
@@ -410,7 +422,9 @@ class SeastoneAccessibilityService : AccessibilityService() {
             if (guard.isSuspended(now)) return@withActivePackage
             guard.failOpen(now, ::logFailure) {
                 // Overtaken or unreadable: judge the newest activity, else the one covered.
-                val front = active ?: latestActivity ?: over
+                // A window that still reads as ours may be one already left.
+                val stale = active == packageName && latestActivity != null && latestActivity != packageName
+                val front = active?.takeUnless { stale } ?: latestActivity ?: over
                 val situation = DeviceSignals.situation(this, FocusState.get(this), front)
                 if (NightRules.decide(situation, DeviceSignals.apps(this)) == NightAction.SHOW_SCREEN) {
                     val appearedAndWasLeft = NightScreens.shown != shownBefore
