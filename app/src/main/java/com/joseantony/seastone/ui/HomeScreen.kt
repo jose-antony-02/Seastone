@@ -170,7 +170,7 @@ private fun SetupScreen(home: Home.Setup, actions: HomeActions) = Screen {
 }
 
 /** Rows of two and three, which nest like a honeycomb. */
-private fun rowsFor(count: Int): List<Int> {
+internal fun rowsFor(count: Int): List<Int> {
     val rows = mutableListOf<Int>()
     var left = count
     while (left > 0) {

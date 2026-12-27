@@ -3,6 +3,7 @@ package com.joseantony.seastone
 import com.joseantony.seastone.ui.theme.FitText
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -37,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.joseantony.seastone.focus.DeviceSignals
 import com.joseantony.seastone.focus.FocusState
+import com.joseantony.seastone.focus.Limits
+import com.joseantony.seastone.ui.NightEmergency
+import com.joseantony.seastone.ui.NightEmergencyScreen
 import com.joseantony.seastone.focus.NightGuard
 import com.joseantony.seastone.focus.NightScreens
 import com.joseantony.seastone.service.SeastoneAccessibilityService
@@ -57,7 +61,8 @@ import com.joseantony.seastone.ui.theme.largeText
 
 /**
  * What the phone shows during Night seal: the phone app, emergency access and
- * locking. It locks the phone by itself when left alone.
+ * locking. It locks the phone by itself when left alone. While emergency access
+ * runs it stays, showing the Emergency apps, and does not lock.
  */
 class NightLockActivity : AppCompatActivity() {
 
@@ -65,6 +70,7 @@ class NightLockActivity : AppCompatActivity() {
 
     private var until by mutableStateOf("")
     private var toGo by mutableStateOf("")
+    private var emergency by mutableStateOf<NightEmergency?>(null)
 
     private val refresh = object : Runnable {
         override fun run() {
@@ -90,9 +96,14 @@ class NightLockActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            NightScreen(until, toGo, ::openDialer, {
-                startActivity(Intent(this, EmergencyOverrideActivity::class.java))
-            }) { SeastoneAccessibilityService.lockPhone(this) }
+            val open = emergency
+            if (open != null) {
+                NightEmergencyScreen(open, ::openApp, ::openDialer)
+            } else {
+                NightScreen(until, toGo, ::openDialer, {
+                    startActivity(Intent(this, EmergencyOverrideActivity::class.java))
+                }) { SeastoneAccessibilityService.lockPhone(this) }
+            }
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = Unit // Back leads nowhere at night.
@@ -108,7 +119,10 @@ class NightLockActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        handler.post(refresh)
+        // The Emergency apps may have changed while this was away.
+        emergency = null
+        // At once, so that the page never shows the wrong one for a moment.
+        refresh.run()
         restartIdleTimer()
     }
 
@@ -129,20 +143,59 @@ class NightLockActivity : AppCompatActivity() {
 
     private fun restartIdleTimer() {
         handler.removeCallbacks(idle)
-        handler.postDelayed(idle, IDLE_MILLIS)
+        // The Emergency page is for reading and choosing: it does not lock.
+        if (FocusState.get(this).overrideEndsAt() == null) handler.postDelayed(idle, IDLE_MILLIS)
     }
 
     /** False once Night seal is over or paused, and the screen is closing. */
     private fun render(): Boolean {
         val state = FocusState.get(this)
         val end = state.nightEndsAt()
-        if (end == null || state.overrideEndsAt() != null) {
+        if (end == null) {
             finish()
             return false
         }
         until = Times.clock(this, end)
         toGo = "${Times.duration(end - state.now())} to go"
+        val override = state.overrideEndsAt()
+        if (override != null) {
+            if (emergency == null) handler.removeCallbacks(idle)
+            emergency = NightEmergency(
+                Times.clock(this, override), Times.duration(override - state.now()),
+                emergency?.apps ?: emergencyApps()
+            )
+        } else if (emergency != null) {
+            emergency = null
+            restartIdleTimer()
+        }
         return true
+    }
+
+    /** The Emergency apps that are installed and can be opened, by name. */
+    private fun emergencyApps(): List<Pair<String, String>> = Limits.get(this).emergencyApps()
+        .mapNotNull { name ->
+            if (packageManager.getLaunchIntentForPackage(name) == null) return@mapNotNull null
+            try {
+                name to packageManager.getApplicationLabel(packageManager.getApplicationInfo(name, 0)).toString()
+            } catch (e: PackageManager.NameNotFoundException) {
+                null
+            }
+        }
+        .sortedBy { it.second.lowercase() }
+
+    private fun openApp(packageName: String) {
+        val intent = packageManager.getLaunchIntentForPackage(packageName)
+        try {
+            if (intent != null) {
+                startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return
+            }
+        } catch (e: ActivityNotFoundException) {
+            Log.w("NightLockActivity", "Could not open $packageName", e)
+        } catch (e: SecurityException) {
+            Log.w("NightLockActivity", "Could not open $packageName", e)
+        }
+        Toast.makeText(this, "That app could not be opened", Toast.LENGTH_LONG).show()
     }
 
     private fun openDialer() {

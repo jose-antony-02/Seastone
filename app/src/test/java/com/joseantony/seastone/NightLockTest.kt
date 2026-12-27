@@ -154,11 +154,13 @@ class NightLockTest {
         assertEquals(EmergencyOverrideActivity::class.java.name, startedScreen())
     }
 
-    @Test fun theScreenClosesWhenNightLockIsPaused() {
+    @Test fun theScreenStaysForEmergencyAccessAndDoesNotLock() {
+        connect()
         val screen = Robolectric.buildActivity(NightLockActivity::class.java).setup().get()
         FocusState.get(context).startOverride()
-        idle(1100)
-        assertTrue(screen.isFinishing)
+        idle(25_000)
+        assertTrue(!screen.isFinishing)
+        assertTrue(actions.isEmpty())
     }
 
     private companion object {
