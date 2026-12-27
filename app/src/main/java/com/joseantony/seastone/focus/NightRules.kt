@@ -19,12 +19,20 @@ data class NightApps(
     val alwaysAllowed: Set<String>,
     val clocks: Set<String>,
     /** What emergency access adds: the Emergency apps and the home screen to reach them. */
-    val emergencyOpen: Set<String> = emptySet()
+    val emergencyOpen: Set<String> = emptySet(),
+    /** Parts of the system the allowed apps lean on, such as the photo picker. */
+    val isHelper: (String) -> Boolean = { false }
 )
 
 enum class NightAction { ALLOW, SHOW_SCREEN, LOCK }
 
 object NightRules {
+    /**
+     * A helper is a part of the system that nobody opens by itself: a system app
+     * with no icon. Anything with an icon, and any app the user added, is not one.
+     */
+    fun isHelper(systemApp: Boolean, hasIcon: Boolean): Boolean = systemApp && !hasIcon
+
     /** ALLOW whenever in doubt: never trap the user. */
     fun decide(now: NightSituation, apps: NightApps): NightAction {
         val foreground = now.foreground
@@ -37,7 +45,8 @@ object NightRules {
                 if (now.ownScreenVisible) NightAction.ALLOW else NightAction.SHOW_SCREEN
             foreground in apps.alwaysAllowed -> NightAction.ALLOW
             now.alarmRinging && foreground in apps.clocks -> NightAction.ALLOW
-            now.emergencyAccess && foreground in apps.emergencyOpen -> NightAction.ALLOW
+            now.emergencyAccess &&
+                (foreground in apps.emergencyOpen || apps.isHelper(foreground)) -> NightAction.ALLOW
             else -> NightAction.SHOW_SCREEN
         }
     }

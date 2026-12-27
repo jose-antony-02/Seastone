@@ -59,7 +59,8 @@ object DeviceSignals {
             alwaysAllowed = SYSTEM_PACKAGES + SystemLookups.get(context).dialers + keyboards,
             clocks = clocks(context),
             emergencyOpen = Limits.get(context).emergencyApps() +
-                listOfNotNull(SystemLookups.get(context).launcher)
+                listOfNotNull(SystemLookups.get(context).launcher),
+            isHelper = { SystemLookups.isHelper(context, it) }
         )
     }
 

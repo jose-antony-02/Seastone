@@ -104,4 +104,20 @@ class NightRulesTest {
         assertEquals(NightAction.SHOW_SCREEN, decide("maps", false))
         assertEquals(NightAction.SHOW_SCREEN, decide("launcher", false))
     }
+
+    @Test fun aHelperIsASystemAppWithNoIcon() {
+        assertEquals(true, NightRules.isHelper(systemApp = true, hasIcon = false))
+        assertEquals(false, NightRules.isHelper(systemApp = true, hasIcon = true))
+        assertEquals(false, NightRules.isHelper(systemApp = false, hasIcon = false))
+        assertEquals(false, NightRules.isHelper(systemApp = false, hasIcon = true))
+    }
+
+    @Test fun helpersOpenOnlyDuringEmergencyAccess() {
+        val apps = NightApps("us", emptySet(), emptySet(), isHelper = { it == "picker" })
+        fun decide(emergency: Boolean) =
+            NightRules.decide(NightSituation(true, "picker", emergencyAccess = emergency), apps)
+        assertEquals(NightAction.ALLOW, decide(true))
+        assertEquals(NightAction.SHOW_SCREEN, decide(false))
+    }
 }
+
