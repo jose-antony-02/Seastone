@@ -132,16 +132,21 @@ fun Honeycomb(rows: List<Int>, radius: Dp, modifier: Modifier = Modifier, conten
         val width = (radius * HEX_WIDTH).roundToPx()
         val height = (radius * 2).roundToPx()
         val gap = 8.dp.roundToPx()
-        val step = height * 3 / 4 + gap
+        // Rows nest when one is odd and the next even. Otherwise the stones would
+        // stand straight on top of each other, so the row goes fully below.
+        val tops = rows.indices.runningFold(0) { top, row ->
+            val nests = row + 1 < rows.size && (rows[row] - rows[row + 1]) % 2 != 0
+            top + if (nests) height * 3 / 4 + gap else height + gap
+        }
         val cells = measurables.map { it.measure(Constraints.fixed(width, height)) }
-        val total = if (rows.isEmpty()) 0 else (rows.size - 1) * step + height
+        val total = if (rows.isEmpty()) 0 else tops[rows.size - 1] + height
         layout(constraints.maxWidth, total) {
             var index = 0
             rows.forEachIndexed { row, count ->
                 val rowWidth = count * width + (count - 1) * gap
                 repeat(count) { column ->
                     cells.getOrNull(index++)
-                        ?.place((constraints.maxWidth - rowWidth) / 2 + column * (width + gap), row * step)
+                        ?.place((constraints.maxWidth - rowWidth) / 2 + column * (width + gap), tops[row])
                 }
             }
         }
