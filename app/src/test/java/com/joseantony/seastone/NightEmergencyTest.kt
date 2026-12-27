@@ -48,6 +48,12 @@ class NightEmergencyTest {
     private var screen: ActivityController<NightLockActivity>? = null
     private var shown = false
 
+    /** What else is on the screen: split, floating or picture-in-picture. */
+    private var windows: List<SeastoneAccessibilityService.AppWindow>? = null
+
+    /** When true Android refuses to show the night screen. */
+    private var refused = false
+
     /** How often the service asked for the night screen. */
     private var launches = 0
     private val homes get() = shadowOf(service).globalActionsPerformed.count { it == GLOBAL_ACTION_HOME }
@@ -65,6 +71,10 @@ class NightEmergencyTest {
         watcher = Robolectric.buildService(SeastoneAccessibilityService::class.java).create()
         service.queryExecutor = java.util.concurrent.Executor { it.run() }
         service.readActivePackage = { front }
+        service.readWindows = { windows }
+        installApp(LAUNCHER, system = true, icon = false, home = true)
+        installApp(MAKER_HOME, system = true, icon = false, home = true)
+        installApp("com.android.chrome", system = true, icon = true)
         // Connected, so that it can lock the screen.
         SeastoneAccessibilityService::class.java.getDeclaredField("instance")
             .apply { isAccessible = true }.set(null, service)
@@ -82,7 +92,7 @@ class NightEmergencyTest {
         watcher.destroy()
     }
 
-    private fun installApp(name: String, system: Boolean, icon: Boolean) {
+    private fun installApp(name: String, system: Boolean, icon: Boolean, home: Boolean = false) {
         val manager = shadowOf(app.packageManager)
         manager.installPackage(PackageInfo().also { info ->
             info.packageName = name
@@ -92,6 +102,7 @@ class NightEmergencyTest {
                 it.flags = if (system) ApplicationInfo.FLAG_SYSTEM else 0
             }
         })
+        if (home) addHome(name)
         if (icon) {
             val main = ComponentName(name, "$name.Main")
             manager.addActivityIfNotPresent(main)
@@ -99,6 +110,18 @@ class NightEmergencyTest {
                 main, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) }
             )
         }
+    }
+
+    private fun addHome(name: String) {
+        val manager = shadowOf(app.packageManager)
+        val main = ComponentName(name, "$name.Home")
+        manager.addActivityIfNotPresent(main)
+        manager.addIntentFilterForActivity(
+            main, IntentFilter(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+                addCategory(Intent.CATEGORY_DEFAULT)
+            }
+        )
     }
 
     private fun event(packageName: String, className: String? = null, age: Long = 0) {
@@ -141,7 +164,7 @@ class NightEmergencyTest {
                 val next = shadowOf(app).nextStartedActivity ?: break
                 if (next.component?.className == NightLockActivity::class.java.name) {
                     launches++
-                    showScreen()
+                    if (!refused) showScreen()
                 }
             }
         }
@@ -282,8 +305,182 @@ class NightEmergencyTest {
         assertEquals(0, launches)
     }
 
+    /** The Home button, on a phone with that launcher. */
+    private fun pressHome(launcher: String = LAUNCHER) = open(launcher, "$launcher.Home")
+
+    private fun beside(active: String, other: String) {
+        windows = listOf(
+            SeastoneAccessibilityService.AppWindow(active, true),
+            SeastoneAccessibilityService.AppWindow(other, false)
+        )
+    }
+
+    @Test fun theLauncherIsShutDuringEmergencyAccess() {
+        state.startOverride()
+        pressHome()
+        run(3)
+        assertEquals(1, launches)
+        emergencyPageShows()
+    }
+
+    @Test fun aSecondHomeAppIsShutToo() {
+        state.startOverride()
+        pressHome(MAKER_HOME)
+        run(3)
+        assertEquals(1, launches)
+    }
+
+    @Test fun pressingHomeAgainAndAgainAlwaysEndsOnThePage() {
+        state.startOverride()
+        repeat(8) {
+            pressHome()
+            run(2)
+            assertEquals(app.packageName, front)
+        }
+        assertFalse(page.isFinishing)
+        assertEquals(0, locks)
+        open("com.game")
+        run(2)
+        assertEquals(app.packageName, front)
+    }
+
+    @Test fun leavingAnEmergencyAppLandsOnThePage() {
+        state.startOverride()
+        open("com.maps")
+        run(3)
+        assertEquals(0, launches)
+        pressHome()
+        run(3)
+        assertEquals(1, launches)
+        emergencyPageShows()
+    }
+
+    @Test fun aLateLauncherEventLeavesTheAppJustOpenedAlone() {
+        state.startOverride()
+        showScreen()
+        run(1)
+        compose.tap("emergency:com.maps")
+        open("com.maps")
+        event(LAUNCHER, "$LAUNCHER.Home")
+        run(5)
+        assertEquals(0, launches)
+    }
+
+    @Test fun homeDuringTheWaitOpensNothing() {
+        val wait = Robolectric.buildActivity(EmergencyOverrideActivity::class.java).setup()
+        while (shadowOf(app).nextStartedActivity != null) Unit
+        wait.pause().stop()
+        pressHome()
+        run(70)
+        assertEquals(null, state.overrideEndsAt())
+        assertEquals(app.packageName, front)
+    }
+
+    @Test fun aStrangerBesideAnAllowedAppIsShut() {
+        state.startOverride()
+        open("com.maps")
+        beside("com.maps", "com.game")
+        run(2)
+        // The page covers both halves, and they are gone.
+        windows = null
+        run(4)
+        assertEquals(1, launches)
+        assertEquals(0, homes)
+    }
+
+    @Test fun aFloatingAppWithoutEmergencyIsShutToo() {
+        showScreen()
+        beside(app.packageName, "com.game")
+        run(4)
+        assertTrue(homes > 0)
+    }
+
+    @Test fun aPictureThatStaysOnTopLocksThePhone() {
+        state.startOverride()
+        showScreen()
+        beside(app.packageName, "com.game")
+        run(8)
+        assertTrue(homes > 0)
+        assertTrue(locks > 0)
+        run(52)
+        assertTrue("never a lock loop", locks <= 4)
+    }
+
+    @Test fun aWindowSeenOnlyOnceIsIgnored() {
+        state.startOverride()
+        open("com.maps")
+        beside("com.maps", "com.game")
+        run(1)
+        windows = null
+        run(5)
+        assertEquals(0, launches)
+    }
+
+    @Test fun anAllowedAppInASecondWindowIsLeftAlone() {
+        state.startOverride()
+        emergencyApps("com.maps", "com.game")
+        open("com.maps")
+        beside("com.maps", "com.game")
+        run(5)
+        beside("com.maps", PICKER)
+        run(5)
+        assertEquals(0, launches)
+        assertEquals(0, homes)
+    }
+
+    @Test fun aCallInASecondWindowIsLeftAlone() {
+        app.getSystemService(android.media.AudioManager::class.java).mode =
+            android.media.AudioManager.MODE_IN_COMMUNICATION
+        beside("com.android.phone", "com.game")
+        run(5)
+        assertEquals(0, launches)
+        assertEquals(0, homes)
+    }
+
+    @Test fun windowsThatCannotBeReadChangeNothing() {
+        service.readWindows = { throw IllegalStateException("no windows") }
+        state.startOverride()
+        open("com.maps")
+        run(5)
+        assertEquals(0, launches)
+        open("com.game")
+        run(5)
+        assertEquals(1, launches)
+    }
+
+    @Test fun aNightScreenThatCannotBeShownLeavesAWeakerGuard() {
+        refused = true
+        open("com.game")
+        run(8)
+        val asked = launches
+        val sentHome = homes
+        pressHome()
+        open("com.android.phone")
+        run(3)
+        assertEquals("home and phone stay usable", sentHome, homes)
+        open("com.android.chrome")
+        run(1)
+        assertTrue(homes > sentHome)
+        assertEquals("no more launches", asked, launches)
+        assertTrue(locks <= 4)
+    }
+
+    @Test fun theWeakerGuardEndsAfterTenMinutes() {
+        refused = true
+        open("com.game")
+        run(8)
+        advance(11)
+        refused = false
+        val asked = launches
+        open("com.android.chrome")
+        run(3)
+        assertEquals(asked + 1, launches)
+    }
+
     private companion object {
         const val PHONE = "com.android.phone"
+        const val LAUNCHER = "com.launcher"
+        const val MAKER_HOME = "com.maker.home"
         const val PICKER = "com.google.android.providers.media.module"
     }
 }
