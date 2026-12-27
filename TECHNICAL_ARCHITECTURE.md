@@ -65,7 +65,7 @@ Asking for the active window (`getRootInActiveWindow`) waits up to 5 seconds for
 
 Order of checks:
 
-1. Night Lock: only the phone, keyboard, system dialogs and ringing alarm apps are allowed.
+1. Night Lock: only the phone, keyboard, system dialogs and ringing alarm apps are allowed; during emergency access also the Emergency apps, the home screen and system parts without an icon (`NightRules.isHelper`). The service only ever opens the night screen, and the screen only closes itself when the night is over.
 2. Protection: go Home from a page that would disable Seastone.
 3. The app (`AppRules`): always open or an Emergency app during emergency access, then sealed, set times or timer, then (unless a call inside an app is on, or something is ringing) used up, then pause.
 4. Locked or used up: go Home, then show `BlockActivity`. Pause: show `PauseActivity` over the app. Otherwise, time the app if it has a limit.

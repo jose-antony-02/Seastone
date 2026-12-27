@@ -1,6 +1,6 @@
-# Phone test checklist (Seastone 1.1)
+# Phone test checklist (Seastone 1.2)
 
-Version 1.0 was installed on a OnePlus Nord CE4 with Android 16. Tapping the file did not work there; installing by USB (`adb install -r Seastone.apk`) did. Version 1.1 was tried on an Android 16 emulator and is installed on the same OnePlus, but this whole list has **not** been done on a real phone yet.
+Version 1.0 was installed on a OnePlus Nord CE4 with Android 16. Tapping the file did not work there; installing by USB (`adb install -r Seastone.apk`) did. Version 1.1 was tried on an Android 16 emulator and is installed on the same OnePlus, but this whole list has **not** been done on a real phone yet. Version 1.2 has not been on any phone yet.
 
 Do the steps in order. Keep another phone or a clock nearby. If you get stuck, restart in safe mode, turn off Seastone's device admin permission, then uninstall it. Write down your phone model, Android version and language.
 
@@ -55,7 +55,10 @@ Do the steps in order. Keep another phone or a clock nearby. If you get stuck, r
 
 ## F. Night seal
 
-34. Tap the Night seal bar on the home screen, then **Try it for 5 minutes**. Only **Call**, **Emergency** and **Lock phone** are offered. Use emergency access: the Emergency apps open from the home screen, everything else stays blocked, and so does an app you install now.
+34. Tap the Night seal bar on the home screen, then **Try it for 5 minutes**. Only **Call**, **Emergency** and **Lock phone** are offered. Use emergency access: one calm **Emergency** page appears and stays, with no flashing. Its stones open the Emergency apps, also from the home screen. Everything else (Settings, browser, camera, Seastone's other pages) brings the page back, and so does an app you install now.
+34a. In an Emergency app, attach a photo and a file, so that the photo and file pickers open. Nothing flashes. Note any part that is closed.
+34b. Wait on the Emergency page for a minute: the phone does not lock by itself (the normal screen timeout still works).
+34c. Let the 30 minutes end, once on the page and once inside an Emergency app: the usual night screen appears, and locks when left alone.
 35. During the test: take a phone call, open the emergency call screen (do not dial), type with the keyboard, and let an alarm ring and stop it.
 36. Set Night seal to start in 15 minutes. A reminder comes 10 minutes before. Change the start time and check that the reminder moves. While it runs, nothing on its page can be changed.
 37. Leave it on overnight and restart once. It still locks, and it ends on time. The next evening it locks again. **Last 7 days** counts the night.
