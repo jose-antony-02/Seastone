@@ -4,7 +4,7 @@
 
 Seastone is a free Android app that helps you put your phone down. You pick the apps that eat your time, and Seastone **seals** them: they stay shut. It can also make your phone quiet and simple at night.
 
-**This is an early version.** Version 1.1 ran on one real phone (a OnePlus Nord CE4 with Android 16) and was tried on a pretend phone inside a computer. Version 1.2.1 has only been tried by automatic tests, not on any phone yet. Something may not work on yours.
+**This is an early version.** Version 1.2.1 runs on one real phone (a OnePlus Nord CE4 with Android 16) and was tried on a pretend phone inside a computer. Something may not work on yours.
 
 It works on Android 8.0 or newer. There is no account, and the app cannot use the internet. What it records is kept on your phone (if your phone backs itself up to Google, the backup may include it).
 
